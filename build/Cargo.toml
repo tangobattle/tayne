@@ -1,0 +1,6 @@
+[package]
+name = "tayne-build"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+description = "Tells an app's build script where tayne's markup is"

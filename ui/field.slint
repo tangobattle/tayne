@@ -1,0 +1,190 @@
+// A line of text to type in; and what lets a small control be tapped.
+
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Nav, NavKind, Focusable } from "nav.slint";
+
+// The room round a control drawn smaller than a finger: it takes a press past the box, 44 by 44 at least, where
+// `Skin.reaches`, and is a press on the control `nav` as on its `Focusable`. Given the box's size, it is around it.
+// Placed before the control's `Focusable`, which keeps the box's own presses and the cursor's place.
+export component Reach inherits TouchArea {
+    mouse-cursor: self.enabled && root.nav != Control.none ? MouseCursor.pointer : MouseCursor.default;
+    in property <Control> nav;
+    in property <int> nav-index;
+    in property <length> box-width;
+    in property <length> box-height;
+    property <length> reach-x: Skin.reaches ? max(0px, (44px - root.box-width) / 2) : 0px;
+    property <length> reach-y: Skin.reaches ? max(0px, (44px - root.box-height) / 2) : 0px;
+    x: -root.reach-x;
+    y: -root.reach-y;
+    width: root.box-width + 2 * root.reach-x;
+    height: root.box-height + 2 * root.reach-y;
+    pointer-event(e) => {
+        if e.kind == PointerEventKind.down && root.nav != Control.none {
+            Nav.point(root.nav, root.nav-index);
+        }
+    }
+    clicked => {
+        if root.nav != Control.none {
+            Nav.activate(root.nav, root.nav-index);
+        }
+    }
+}
+
+// A text field. The arrows walk past it; Enter or a typed letter starts editing; while it is
+// edited Left and Right move the caret, Enter confirms, Esc restores the text it had, Up or Down confirm and
+// move on. Its text is cut at the inner padding and scrolls to keep the caret in view.
+//
+// `text` is the app's: the screen's Rust module gets each change (`edit`) and sets it, so what the field holds
+// is what the app kept (a name cut to its length, a code in capitals).
+export component Field inherits Rectangle {
+    in property <Control> nav;
+    in property <int> nav-index;
+    in property <string> text;
+    in property <string> placeholder;
+    // Its line in the error red (the reason is in the reserved line by it).
+    in property <bool> error;
+    // What is in it is not shown (a stream's watchers mustn't see it).
+    in property <bool> secret;
+    // Its text's type; and its placeholder's, which is the body's where that says in words what goes in it (`worded`).
+    in property <string> family: Skin.body;
+    in property <length> face: 14px;
+    in property <int> weight: 400;
+    in property <length> tracking;
+    in property <bool> worded;
+    in property <bool> enabled: true;
+    out property <bool> focused: hit.focused;
+    out property <bool> editing: hit.focused && Nav.editing;
+    property <int> seq: Nav.edit-seq;
+    property <length> scroll;
+    height: 40px;
+    accessible-role: text-input;
+    accessible-label: root.placeholder;
+    accessible-value: root.secret ? "" : root.text;
+    accessible-enabled: root.enabled;
+    Rectangle {
+        background: root.enabled ? Skin.inset : Skin.dead;
+        border-width: 1px;
+        border-color: !root.enabled ? Skin.dead-line : root.editing ? Skin.cursor : root.error ? Skin.bad-line : hit.has-hover ? Skin.control-hover : Skin.control-line;
+        drop-shadow-blur: root.editing && Skin.field-glows ? 10px : 0px;
+        drop-shadow-color: root.editing && Skin.field-glows ? Skin.glow : transparent;
+    }
+
+    // (A phone's tap reaches past it to 44 tall.)
+    Reach {
+        box-width: root.width;
+        box-height: root.height;
+        enabled: root.enabled;
+        nav: root.nav;
+        nav-index: root.nav-index;
+    }
+
+    hit := Focusable {
+        nav: root.nav;
+        nav-index: root.nav-index;
+        kind: NavKind.field;
+        enabled: root.enabled;
+    }
+
+    // What it holds, while it isn't edited.
+    Text {
+        property <bool> plain: root.worded && root.text == "";
+        x: 12px;
+        width: parent.width - 24px;
+        visible: !root.editing;
+        // (The field is what a screen reader has.)
+        accessible-role: none;
+        text: root.text == "" ? root.placeholder : root.secret ? "••••••" : root.text;
+        color: root.text == "" || !root.enabled ? Skin.dim : Skin.text;
+        font-family: self.plain ? Skin.body : root.family;
+        font-size: self.plain ? 14px : root.face;
+        font-weight: self.plain ? 400 : root.weight;
+        letter-spacing: self.plain ? 0px : root.tracking;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    // The edit itself: clipped at the padding, moved to keep the caret in view.
+    Rectangle {
+        x: 12px;
+        width: parent.width - 24px;
+        clip: true;
+        // (In a browser the edit is an HTML input laid over the field, for the input method: this one is hidden, and
+        // so is the text while it is edited.)
+        input := TextInput {
+            accessible-role: none;
+            input-type: root.secret ? InputType.password : InputType.text;
+            x: min(0px, max(parent.width - self.width, root.scroll));
+            width: max(parent.width, self.preferred-width + 2px);
+            visible: root.editing && !Skin.web-input;
+            enabled: root.editing && !Skin.web-input;
+            color: Skin.text;
+            font-family: root.family;
+            font-size: root.face;
+            font-weight: root.weight;
+            letter-spacing: root.tracking;
+            vertical-alignment: center;
+            single-line: true;
+            text-cursor-width: 2px;
+            selection-background-color: Skin.selection;
+            selection-foreground-color: Skin.text;
+            edited => {
+                Nav.edited(root.nav, root.nav-index, self.text);
+                // (The app may keep the same text it held before, a code already six long or a name at its
+                // length: then `text` doesn't change, and the field takes it back here.)
+                if self.text != root.text {
+                    self.text = root.text;
+                    self.set-selection-offsets(100000, 100000);
+                }
+            }
+            accepted => {
+                Nav.edit-done(root.nav, root.nav-index, self.text);
+            }
+            cursor-position-changed(at) => {
+                if at.x + root.scroll < 0px {
+                    root.scroll = -at.x;
+                } else if at.x + root.scroll > parent.width - 2px {
+                    root.scroll = parent.width - 2px - at.x;
+                }
+            }
+        }
+    }
+
+    // An edit begins: with the letter typed, or with the text as it is, all selected.
+    changed seq => {
+        if hit.focused && Nav.editing {
+            Nav.edit-began(root.nav, root.nav-index, root.text);
+            root.scroll = 0px;
+            input.text = Nav.edit-seed == "" ? root.text : Nav.edit-seed;
+            if !Skin.web-input {
+                input.focus();
+            }
+            if Nav.edit-seed == "" {
+                input.select-all();
+            } else {
+                input.set-selection-offsets(100000, 100000);
+            }
+        }
+    }
+    // It ends: the keys go back to the app.
+    changed editing => {
+        if !root.editing {
+            input.clear-focus();
+        }
+    }
+    // The app kept another text than was typed (cut, or in capitals): the field holds what was kept.
+    changed text => {
+        if root.editing && input.text != root.text {
+            input.text = root.text;
+            input.set-selection-offsets(100000, 100000);
+        }
+    }
+    // (In a browser the input laid over the field is told what the app kept of each change it heard, whether or not
+    // that changed the text.)
+    property <int> heard: Nav.edit-heard;
+    changed heard => {
+        if root.editing && Skin.web-input {
+            Nav.edit-kept(root.text);
+        }
+    }
+}

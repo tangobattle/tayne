@@ -1,0 +1,68 @@
+// Shapes, drawn: no font has to have them.
+
+import { Skin } from "@app/skin.slint";
+
+// A rectangle with one line around it and its bottom right corner cut at 45 degrees, the line following the
+// cut: 12 on a panel, 18 on a dialog or a menu, 9 on a button.
+export component Cut inherits Path {
+    in property <length> cut: 12px;
+    in property <brush> background: Skin.panel;
+    in property <brush> line: Skin.line;
+    // (The path is drawn inside the line's half width: its box is the element's less the line.)
+    property <float> w: max(1, (self.width - 1px) / 1px);
+    property <float> h: max(1, (self.height - 1px) / 1px);
+    property <float> c: self.cut / 1px;
+    fill: root.background;
+    stroke: root.line;
+    stroke-width: 1px;
+    viewbox-width: root.w;
+    viewbox-height: root.h;
+    MoveTo {
+        x: 0;
+        y: 0;
+    }
+
+    LineTo {
+        x: root.w;
+        y: 0;
+    }
+
+    LineTo {
+        x: root.w;
+        y: root.h - root.c;
+    }
+
+    LineTo {
+        x: root.w - root.c;
+        y: root.h;
+    }
+
+    LineTo {
+        x: 0;
+        y: root.h;
+    }
+
+    Close { }
+}
+
+// The arrows of a stepper and a select.
+export component ArrowLeft inherits Path {
+    width: 5px;
+    height: 8px;
+    fill: Skin.cursor;
+    commands: "M 5 0 L 0 4 L 5 8 Z";
+}
+
+export component ArrowRight inherits Path {
+    width: 5px;
+    height: 8px;
+    fill: Skin.cursor;
+    commands: "M 0 0 L 5 4 L 0 8 Z";
+}
+
+export component ArrowDown inherits Path {
+    width: 8px;
+    height: 5px;
+    fill: Skin.muted;
+    commands: "M 0 0 L 8 0 L 4 5 Z";
+}

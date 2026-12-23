@@ -1,0 +1,81 @@
+// The cursor.
+
+import { Skin } from "@app/skin.slint";
+import { Nav } from "nav.slint";
+import { ArrowLeft, ArrowRight } from "shapes.slint";
+import { Pulse } from "motion.slint";
+
+// One corner of the cursor: two arms, 10 long and 2 thick, lit.
+component Corner inherits Rectangle {
+    in property <bool> right;
+    in property <bool> bottom;
+    width: 10px;
+    height: 10px;
+    Rectangle {
+        x: 0;
+        y: root.bottom ? 8px : 0px;
+        height: 2px;
+        background: Skin.cursor;
+        drop-shadow-blur: 4px;
+        drop-shadow-color: Skin.glow;
+    }
+
+    Rectangle {
+        x: root.right ? 8px : 0px;
+        y: 0;
+        width: 2px;
+        background: Skin.cursor;
+        drop-shadow-blur: 4px;
+        drop-shadow-color: Skin.glow;
+    }
+}
+
+// The cursor: four corner brackets, 5 outside the focused control. One object that slides from control to
+// control, drawn over the layout: it takes no space, and nothing under it changes size. It shows only while a
+// keyboard or a pad is the last thing used. Its brackets
+// breathe 2 out and in while idle, where the skin has them, and snap
+// inward as Enter is pressed. On a setting taken (`Nav.grabbed`) they hold in, still, an arrow beside each side: Left and
+// Right change it.
+export component Cursor inherits Rectangle {
+    property <length> breath: Skin.motion && Skin.cursor-breathes && !Nav.grabbed ? 1px - 1px * cos(mod(animation-tick(), 1.8s) / 1.8s * 360deg) : 0px;
+    property <length> inset: max(snap.v * 5px, Nav.grabbed ? 3px : 0px) - root.breath;
+    snap := Pulse {
+        seq: Nav.press-seq;
+    }
+
+    ArrowLeft {
+        x: -6px;
+        y: (parent.height - self.height) / 2;
+        visible: Nav.grabbed;
+    }
+
+    ArrowRight {
+        x: parent.width + 1px;
+        y: (parent.height - self.height) / 2;
+        visible: Nav.grabbed;
+    }
+
+    Corner {
+        x: root.inset;
+        y: root.inset;
+    }
+
+    Corner {
+        x: parent.width - 10px - root.inset;
+        y: root.inset;
+        right: true;
+    }
+
+    Corner {
+        x: root.inset;
+        y: parent.height - 10px - root.inset;
+        bottom: true;
+    }
+
+    Corner {
+        x: parent.width - 10px - root.inset;
+        y: parent.height - 10px - root.inset;
+        right: true;
+        bottom: true;
+    }
+}

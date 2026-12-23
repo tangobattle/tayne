@@ -1,0 +1,14 @@
+[workspace]
+members = ["build"]
+
+[package]
+name = "tayne"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+description = "The UI layer Tango and Nettai share: one focus for keys, pads and pointers, and the Slint widgets that go with it"
+
+# Slint is the app's to choose, its backend and renderer too: this only names its types.
+[dependencies]
+slint = { version = ">=1.18, <1.20", default-features = false, features = ["std", "compat-1-2"] }
+web-time = "1"

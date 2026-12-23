@@ -1,0 +1,18 @@
+//! The UI layer Tango and Nettai share.
+//!
+//! The Rust here keeps the focus ([`Nav`]); the markup in `ui/` (imported as `@tayne/…`, by way of `tayne-build`)
+//! has the controls that tell it where they are, and the widgets made of them. An app supplies what differs, in a
+//! folder of its own that the markup imports as `@app`: `control.slint`, with the enum of its controls (`Control`,
+//! whose first is `none`), and `skin.slint`, with how it looks (`Skin`). [`app!`] ties the two halves together.
+
+mod app;
+mod held;
+mod nav;
+mod scroll;
+
+pub use app::{App, Focus};
+pub use held::Held;
+pub use nav::{Did, Direction, Key, Kind, Nav, Rect, Registry, in_zones, neighbor, reading_order};
+pub use scroll::Scroll;
+#[doc(hidden)]
+pub use slint;
