@@ -63,11 +63,11 @@ export component Field inherits Rectangle {
     accessible-value: root.secret ? "" : root.text;
     accessible-enabled: root.enabled;
     Rectangle {
-        background: root.enabled ? Skin.inset : Skin.dead;
+        background: Skin.inset;
         border-width: 1px;
-        border-color: !root.enabled ? Skin.dead-line : root.editing ? Skin.cursor : root.error ? Skin.bad-line : hit.has-hover ? Skin.control-hover : Skin.control-line;
-        drop-shadow-blur: root.editing && Skin.field-glows ? 10px : 0px;
-        drop-shadow-color: root.editing && Skin.field-glows ? Skin.glow : transparent;
+        border-color: root.editing ? Skin.cursor : root.error ? Skin.bad : hit.has-hover && root.enabled ? Skin.muted : Skin.line;
+        drop-shadow-blur: root.editing ? 10px : 0px;
+        drop-shadow-color: root.editing ? Skin.glow : transparent;
     }
 
     // (A phone's tap reaches past it to 44 tall.)
@@ -126,7 +126,7 @@ export component Field inherits Rectangle {
             vertical-alignment: center;
             single-line: true;
             text-cursor-width: 2px;
-            selection-background-color: Skin.selection;
+            selection-background-color: Skin.line;
             selection-foreground-color: Skin.text;
             edited => {
                 Nav.edited(root.nav, root.nav-index, self.text);

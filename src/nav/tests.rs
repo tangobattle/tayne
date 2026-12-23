@@ -526,3 +526,26 @@ fn the_cursor_glides_only_while_it_shows() {
     s.nav.go(&s.ui, Direction::Left);
     assert_eq!(frame(&mut s, 2016), (false, 0.0));
 }
+
+/// A page's controls scrolled out of its view are passed by from outside it, and reached from inside it.
+#[test]
+fn a_page_hides_what_is_scrolled_out_from_outside() {
+    let screen = Screen::new();
+    let r = screen.nav.registry();
+    let _tokens = [
+        Registry::register(&r, C::Settings, 0, Kind::Page),
+        screen.add(C::SetName, Kind::Field, rect(516.0, 120.0, 320.0, 40.0)),
+        screen.add(C::SetLast, Kind::Button, rect(516.0, 900.0, 160.0, 40.0)),
+        screen.add(C::New, Kind::Button, rect(32.0, 88.0, 220.0, 44.0)),
+    ];
+    Registry::page(&r, C::Settings, rect(292.0, 88.0, 900.0, 600.0), 900.0, 0.0);
+    let r = r.borrow();
+    let ids = |from: C| -> Vec<C> {
+        let near = r.candidates(None, Some(&key(from)), &|_| 0);
+        let mut ids: Vec<C> = near.into_iter().map(|(k, _)| k.id).collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(ids(C::New), [C::SetName]);
+    assert_eq!(ids(C::SetName), [C::New, C::SetLast]);
+}

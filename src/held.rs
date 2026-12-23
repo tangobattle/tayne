@@ -55,6 +55,11 @@ impl<T: Copy + PartialEq> Held<T> {
         Some(*what)
     }
 
+    /// What is held.
+    pub fn what(&self) -> Option<T> {
+        self.held.map(|(what, _)| what)
+    }
+
     /// When it next repeats, if something is held. (For an app that sleeps until then.)
     pub fn next(&self) -> Option<Instant> {
         self.held.map(|(_, next)| next)
@@ -79,6 +84,7 @@ mod tests {
         assert_eq!(held.due(late), Some(1));
         assert_eq!(held.due(late), None);
         held.let_go(2);
+        assert_eq!(held.what(), Some(1));
         assert_eq!(held.next(), Some(late + PERIOD));
         held.let_go(1);
         assert_eq!(held.due(late + PERIOD * 9), None);

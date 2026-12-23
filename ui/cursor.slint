@@ -32,12 +32,10 @@ component Corner inherits Rectangle {
 
 // The cursor: four corner brackets, 5 outside the focused control. One object that slides from control to
 // control, drawn over the layout: it takes no space, and nothing under it changes size. It shows only while a
-// keyboard or a pad is the last thing used. Its brackets
-// breathe 2 out and in while idle, where the skin has them, and snap
-// inward as Enter is pressed. On a setting taken (`Nav.grabbed`) they hold in, still, an arrow beside each side: Left and
+// keyboard or a pad is the last thing used. Its brackets breathe 2 out and in while idle, and snap inward as Enter is pressed. On a setting taken (`Nav.grabbed`) they hold in, still, an arrow beside each side: Left and
 // Right change it.
 export component Cursor inherits Rectangle {
-    property <length> breath: Skin.motion && Skin.cursor-breathes && !Nav.grabbed ? 1px - 1px * cos(mod(animation-tick(), 1.8s) / 1.8s * 360deg) : 0px;
+    property <length> breath: Skin.idle-motion && !Nav.grabbed ? 1px - 1px * cos(mod(animation-tick(), 1.8s) / 1.8s * 360deg) : 0px;
     property <length> inset: max(snap.v * 5px, Nav.grabbed ? 3px : 0px) - root.breath;
     snap := Pulse {
         seq: Nav.press-seq;

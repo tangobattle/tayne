@@ -1,0 +1,531 @@
+// The controls that are drawn: a button, a value stepped between two arrows, a level, a choice from a list, and a key's
+// cap. Each app gives them their colors, faces and sizes (`Skin`), and what is its own over them.
+
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Nav, NavKind, Focusable } from "nav.slint";
+import { Pulse, Tween } from "motion.slint";
+import { ArrowDown, ArrowLeft, ArrowRight, Cut } from "shapes.slint";
+import { Reach } from "field.slint";
+
+export enum ButtonKind {
+    plain,
+    // The screen's main action.
+    main,
+    // What can't be undone.
+    danger,
+    // A quieter one: no fill.
+    ghost,
+    // A minor one, as text: no fill and no line, its words muted.
+    text,
+}
+
+// A button, as wide as its text and what the app draws beside it (`before` and `after` the text, which stays in the
+// middle of the rest), or `least`. `enabled` off is the unavailable look, and the focus passes it by.
+export component Button inherits Rectangle {
+    in property <string> text;
+    // What it is called, where it isn't its text.
+    in property <string> label: root.text;
+    in property <Control> nav;
+    in property <int> nav-index;
+    // What the keys do on it.
+    in property <NavKind> nav-kind;
+    in property <ButtonKind> kind;
+    in property <bool> enabled: true;
+    // Its text in the error red, whatever its kind.
+    in property <bool> danger: root.kind == ButtonKind.danger;
+    // The text's size and tracking, the least room at each side of it, and the least width.
+    in property <length> face: 14px;
+    in property <length> tracking: Skin.button-tracking;
+    in property <length> pad: 18px;
+    in property <length> least;
+    in property <length> before;
+    in property <length> after;
+    // Its corner's cut.
+    in property <length> notch: 9px;
+    out property <bool> focused: hit.focused;
+    out property <bool> hovered: hit.has-hover;
+    out property <color> ink: !root.enabled ? Skin.dim : root.kind == ButtonKind.main ? Skin.action-ink : root.danger ? Skin.bad : root.kind == ButtonKind.text && !hit.has-hover && !hit.focused ? Skin.muted : Skin.text;
+    // Where its text is drawn, for what is beside it.
+    out property <length> word-x: word.x + (word.width - min(word.width, word.preferred-width)) / 2;
+    out property <length> word-end: word.x + (word.width + min(word.width, word.preferred-width)) / 2;
+    // As wide as its text asks, whatever `width` it is given; and whether the text is cut to that.
+    out property <length> natural-width: max(root.least, word.preferred-width + root.before + root.after + 2 * root.pad);
+    out property <bool> cut: word.preferred-width > word.width + 0.5px;
+    property <bool> bare: root.kind == ButtonKind.ghost || root.kind == ButtonKind.text;
+    // A press: the pointer going down on it, or Enter while the cursor is on it.
+    property <int> presses;
+    property <int> key-press: Nav.press-seq;
+    property <bool> down: hit.pressed || reach.pressed;
+    property <length> dip: press.v > 0.4 ? 1px : 0px;
+    // The main action's sheen: a band of light across it every few seconds.
+    property <float> sheen: Skin.idle-motion && root.kind == ButtonKind.main && root.enabled ? clamp(mod(animation-tick(), 3.6s) / 0.9s, 0, 1) : 0;
+    height: 40px;
+    width: root.natural-width;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    press := Pulse {
+        seq: root.presses;
+    }
+
+    Cut {
+        y: root.dip;
+        width: 100%;
+        height: 100%;
+        cut: root.notch;
+        background: root.bare ? (hit.has-hover && root.enabled ? Skin.tint : transparent) : !root.enabled ? transparent : root.kind == ButtonKind.main ? (hit.has-hover ? Skin.action-hover : Skin.action) : hit.has-hover ? Skin.raised-hover : Skin.raised;
+        line: root.kind == ButtonKind.text ? transparent : !root.enabled ? Skin.dim : root.kind == ButtonKind.main ? Skin.action : Skin.line;
+    }
+
+    // (The sheen is kept off the cut corner, where it fades to nothing anyway.)
+    Rectangle {
+        x: 1px;
+        y: 1px + root.dip;
+        width: parent.width - 11px;
+        height: parent.height - 2px;
+        clip: true;
+        Rectangle {
+            x: root.sheen * (parent.width + 48px) - 48px;
+            width: 48px;
+            background: @linear-gradient(90deg, #ffffff00 0%, #ffffff 50%, #ffffff00 100%);
+            opacity: 0.32 * sin(root.sheen * 180deg);
+        }
+    }
+
+    Cut {
+        y: root.dip;
+        width: 100%;
+        height: 100%;
+        cut: root.notch;
+        background: #ffffff;
+        line: transparent;
+        opacity: press.v * 0.38;
+    }
+
+    word := Text {
+        x: root.pad + root.before;
+        y: root.dip;
+        width: max(0px, parent.width - 2 * root.pad - root.before - root.after);
+        height: parent.height;
+        text: root.text;
+        color: root.ink;
+        font-family: Skin.display;
+        font-size: root.face;
+        font-weight: root.kind == ButtonKind.main ? Skin.display-bold : Skin.display-semibold;
+        letter-spacing: root.tracking;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    // (A phone's tap reaches past it to 44 by 44.)
+    reach := Reach {
+        box-width: root.width;
+        box-height: root.height;
+        enabled: root.enabled;
+        nav: root.nav;
+        nav-index: root.nav-index;
+    }
+
+    hit := Focusable {
+        nav: root.nav;
+        nav-index: root.nav-index;
+        kind: root.nav-kind;
+        enabled: root.enabled;
+    }
+
+    changed key-press => {
+        if hit.focused {
+            root.presses += 1;
+        }
+    }
+    changed down => {
+        if root.down {
+            root.presses += 1;
+        }
+    }
+}
+
+// A value between two arrows: taken (Enter), Left and Right change it. The value's box has one width
+// (`value-width`), so the arrows stay where they are whatever it says. `locked` shows the value alone, in the
+// same place (the game's name where the game can't change). A new value slides in within the box, the way the
+// arrow pressed points, as the old one slides out. Where the row it is in is what is focused (a `Focusable` of
+// the row's own, of this name: a menu's rows), `focusable` is off: its arrows still step it.
+export component Stepper inherits Rectangle {
+    in property <Control> nav;
+    in property <int> nav-index;
+    in property <string> value;
+    in property <length> value-width: 84px;
+    // The value's type.
+    in property <string> family: Skin.body;
+    in property <length> face: 14px;
+    in property <int> weight: 700;
+    in property <length> tracking;
+    // Its first value is there at once: it slides only as it changes.
+    in property <bool> calm;
+    in property <bool> locked;
+    in property <bool> enabled: true;
+    in property <bool> focusable: true;
+    out property <bool> focused: hit.focused;
+    // The value before this one, and the way it left.
+    property <string> last;
+    property <string> old;
+    property <int> dir: 1;
+    property <int> changes;
+    // A value too long for its box is drawn smaller to fit (in half pixels, the width taken as going with the
+    // size), down to `smallest`; past that, at the floor on two lines if the box's height holds them; past that,
+    // cut with an ellipsis. Each is measured once a value (the texts'
+    // preferred sizes), not each frame.
+    property <length> smallest: 11px;
+    property <length> size: measured.preferred-width <= root.value-width + 0.5px ? root.face : max(root.smallest, floor(root.face * (root.value-width / measured.preferred-width) / 0.5px) * 0.5px);
+    property <bool> one-line: at-size.preferred-width <= root.value-width + 0.5px;
+    property <bool> two-lines: !root.one-line && wrapped.preferred-height <= root.height;
+    out property <bool> cut: !root.one-line && !root.two-lines;
+    // (The value before, as it was drawn: it slides out so.)
+    property <length> old-size: root.face;
+    property <bool> old-two-lines;
+    // (How far a phone's arrows take a tap past them, up and down: to 44 tall.)
+    property <length> reach: Skin.reaches ? max(0px, (44px - root.height) / 2) : 0px;
+    height: 36px;
+    width: root.value-width + 72px;
+    horizontal-stretch: 0;
+    measured := Text {
+        visible: false;
+        text: root.value;
+        font-family: root.family;
+        font-size: root.face;
+        font-weight: root.weight;
+        letter-spacing: root.tracking;
+    }
+
+    at-size := Text {
+        visible: false;
+        text: root.value;
+        font-family: root.family;
+        font-size: root.size;
+        font-weight: root.weight;
+        letter-spacing: root.tracking;
+    }
+
+    wrapped := Text {
+        visible: false;
+        width: root.value-width;
+        text: root.value;
+        font-family: root.family;
+        font-size: root.smallest;
+        font-weight: root.weight;
+        letter-spacing: root.tracking;
+        wrap: word-wrap;
+    }
+
+    slide := Tween {
+        seq: root.changes;
+        duration: Skin.brisk;
+        settled: root.calm && root.changes == 0;
+    }
+
+    hit := Focusable {
+        nav: root.focusable ? root.nav : Control.none;
+        nav-index: root.nav-index;
+        kind: NavKind.stepper;
+        enabled: root.enabled && !root.locked && root.focusable;
+    }
+
+    Rectangle {
+        x: 0;
+        width: 32px;
+        visible: !root.locked;
+        border-width: 1px;
+        border-color: Skin.line;
+        background: left.pressed ? Skin.line : left.has-hover ? Skin.tint : transparent;
+        ArrowLeft { }
+
+        // (A phone's reaches past the arrow's box to 44 by 44: 8 out, 4 into the gap by the value.)
+        left := TouchArea {
+            mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+            x: Skin.reaches ? -8px : 0px;
+            y: -root.reach;
+            width: Skin.reaches ? 44px : parent.width;
+            height: parent.height + 2 * root.reach;
+            enabled: root.enabled;
+            clicked => {
+                Nav.point(root.nav, root.nav-index);
+                Nav.step(root.nav, root.nav-index, -1);
+            }
+        }
+    }
+
+    Rectangle {
+        x: 36px;
+        width: root.value-width;
+        clip: true;
+        Text {
+            x: (1 - slide.t) * root.dir * 18px;
+            width: parent.width;
+            text: root.value;
+            color: root.enabled ? Skin.text : Skin.dim;
+            font-family: root.family;
+            font-size: root.two-lines ? root.smallest : root.size;
+            font-weight: root.weight;
+            letter-spacing: root.tracking;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: root.two-lines ? word-wrap : no-wrap;
+            overflow: elide;
+            opacity: slide.t;
+        }
+
+        Text {
+            x: -slide.t * root.dir * 18px;
+            width: parent.width;
+            text: slide.linear < 1 ? root.old : "";
+            color: root.enabled ? Skin.text : Skin.dim;
+            font-family: root.family;
+            font-size: root.old-two-lines ? root.smallest : root.old-size;
+            font-weight: root.weight;
+            letter-spacing: root.tracking;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: root.old-two-lines ? word-wrap : no-wrap;
+            overflow: elide;
+            opacity: 1 - slide.t;
+        }
+    }
+
+    Rectangle {
+        x: root.value-width + 40px;
+        width: 32px;
+        visible: !root.locked;
+        border-width: 1px;
+        border-color: Skin.line;
+        background: right.pressed ? Skin.line : right.has-hover ? Skin.tint : transparent;
+        ArrowRight { }
+
+        right := TouchArea {
+            mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+            x: Skin.reaches ? -4px : 0px;
+            y: -root.reach;
+            width: Skin.reaches ? 44px : parent.width;
+            height: parent.height + 2 * root.reach;
+            enabled: root.enabled;
+            clicked => {
+                Nav.point(root.nav, root.nav-index);
+                Nav.step(root.nav, root.nav-index, 1);
+            }
+        }
+    }
+
+    property <length> last-size: root.face;
+    property <bool> last-two-lines;
+    init => {
+        root.last = root.value;
+        root.last-size = root.size;
+        root.last-two-lines = root.two-lines;
+    }
+    changed value => {
+        root.old = root.last;
+        root.old-size = root.last-size;
+        root.old-two-lines = root.last-two-lines;
+        root.last = root.value;
+        root.last-size = root.size;
+        root.last-two-lines = root.two-lines;
+        root.dir = Nav.step-dir;
+        root.changes += 1;
+    }
+}
+
+// A level from 0 to `maximum`: taken (Enter), Left and Right step it; a click or a drag sets it (`Nav.choose`). Its
+// number has a box of its own, so the bar keeps its length.
+export component Slider inherits Rectangle {
+    in property <Control> nav;
+    in property <int> nav-index;
+    in property <int> value;
+    in property <int> maximum: 100;
+    in property <string> suffix;
+    in property <bool> enabled: true;
+    out property <bool> focused: hit.focused;
+    // (The number's box: "100", or with its suffix "100%".)
+    property <length> number: root.suffix == "" ? 36px : 48px;
+    property <length> track: self.width - root.number - 12px;
+    property <length> filled: root.track * clamp(root.value / root.maximum, 0, 1);
+    height: 40px;
+    accessible-role: slider;
+    accessible-value: root.value;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: root.maximum;
+    hit := Focusable {
+        nav: root.nav;
+        nav-index: root.nav-index;
+        kind: NavKind.stepper;
+        enabled: root.enabled;
+    }
+
+    Rectangle {
+        x: 0;
+        y: 18px;
+        width: root.track;
+        height: 4px;
+        background: Skin.raised;
+    }
+
+    Rectangle {
+        x: 0;
+        y: 18px;
+        width: root.filled;
+        height: 4px;
+        background: Skin.cursor;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: Skin.glow;
+    }
+
+    Rectangle {
+        x: root.filled - 4px;
+        y: 10px;
+        width: 8px;
+        height: 20px;
+        background: Skin.text;
+    }
+
+    Text {
+        x: root.track + 12px;
+        width: root.number;
+        text: root.value + root.suffix;
+        color: Skin.text;
+        font-family: Skin.mono;
+        font-size: 14px;
+        font-weight: 700;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+
+    // (A phone's reaches past the track's 40 to 44 tall.)
+    drag := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        x: 0;
+        y: Skin.reaches ? -2px : 0px;
+        width: root.track;
+        height: root.height + (Skin.reaches ? 4px : 0px);
+        function set() {
+            Nav.choose(root.nav, root.nav-index, round(clamp(self.mouse-x / self.width, 0, 1) * root.maximum));
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                Nav.point(root.nav, root.nav-index);
+                set();
+            }
+        }
+        moved => {
+            if self.pressed {
+                set();
+            }
+        }
+    }
+}
+
+// A box with its value and an arrow: Enter (a click) opens its choices as a list; the arrows walk past it, as a
+// button's do. Where the row it is in is what is focused (a `Focusable` of the row's own), `focusable` is off. What the
+// app draws in it goes before the value, which gives it `before`, and after it, `after` (over the arrow's own 32).
+export component Select inherits Rectangle {
+    in property <Control> nav;
+    in property <int> nav-index;
+    in property <string> value;
+    // A muted note after the value (a build's ruleset no longer there: "(missing)").
+    in property <string> note;
+    in property <bool> enabled: true;
+    in property <bool> focusable: true;
+    in property <length> before;
+    in property <length> after;
+    in property <string> label;
+    out property <bool> focused: hit.focused;
+    height: 40px;
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-enabled: root.enabled;
+    Rectangle {
+        background: Skin.inset;
+        border-width: 1px;
+        border-color: hit.has-hover ? Skin.muted : Skin.line;
+    }
+
+    word := Text {
+        x: 12px + root.before;
+        width: root.note == "" ? parent.width - self.x - 32px - root.after : min(self.preferred-width, parent.width - self.x - 32px - root.after - noted.preferred-width - 6px);
+        text: root.value;
+        color: root.enabled ? Skin.text : Skin.dim;
+        font-family: Skin.body;
+        font-size: 14px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    noted := Text {
+        x: word.x + word.width + 6px;
+        width: max(0px, parent.width - self.x - 32px - root.after);
+        visible: root.note != "";
+        text: root.note;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ArrowDown {
+        x: parent.width - 20px;
+    }
+
+    // (A phone's tap reaches past it to 44 tall.)
+    Reach {
+        box-width: root.width;
+        box-height: root.height;
+        enabled: root.enabled && root.focusable;
+        nav: root.focusable ? root.nav : Control.none;
+        nav-index: root.nav-index;
+    }
+
+    hit := Focusable {
+        nav: root.focusable ? root.nav : Control.none;
+        nav-index: root.nav-index;
+        kind: NavKind.button;
+        enabled: root.enabled && root.focusable;
+    }
+}
+
+// A key's cap. (With nothing in it it is nothing, and takes no room.)
+export component KeyCap inherits Rectangle {
+    in property <string> text;
+    // What the app draws in it in place of text is this wide.
+    in property <length> drawn;
+    property <bool> shown: root.text != "" || root.drawn > 0;
+    height: 22px;
+    width: !root.shown ? 0px : max(22px, (root.drawn > 0 ? root.drawn : word.preferred-width) + 12px);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    Rectangle {
+        border-width: root.shown ? 1px : 0px;
+        border-color: Skin.line;
+        border-radius: 2px;
+    }
+
+    Rectangle {
+        x: 1px;
+        y: parent.height - 2px;
+        width: max(0px, parent.width - 2px);
+        height: 1px;
+        background: Skin.line;
+    }
+
+    word := Text {
+        visible: root.drawn == 0;
+        text: root.text;
+        color: Skin.text;
+        font-family: Skin.mono;
+        font-size: 11px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
