@@ -4,8 +4,14 @@
 //! has the controls that tell it where they are, and the widgets made of them. An app supplies what differs, in a
 //! folder of its own that the markup imports as `@app`: `control.slint`, with the enum of its controls (`Control`,
 //! whose first is `none`), and `skin.slint`, with how it looks (`Skin`). [`app!`] ties the two halves together.
+//!
+//! With the feature `files`: the player's files, chosen and saved (`files`), and the clipboard (`clipboard`).
 
 mod app;
+#[cfg(feature = "files")]
+pub mod clipboard;
+#[cfg(feature = "files")]
+pub mod files;
 mod held;
 mod nav;
 mod scroll;
