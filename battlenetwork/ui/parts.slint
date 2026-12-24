@@ -645,3 +645,69 @@ export struct StatLine {
     value: string,
     added: string,
 }
+
+// A list's ALL and NONE: two words in the version heads' letters at the right end of the line they are on, a hairline between,
+// each its own control (`all-nav` and `none-nav`, of `set`); muted, dim
+// where it would do nothing, the cursor's color under the pointer. Each takes a little more than its line, a phone's
+// more to be tapped, and nothing moves for it.
+export component AllNone inherits Rectangle {
+    in property <Control> all-nav;
+    in property <Control> none-nav;
+    in property <int> set: -1;
+    in property <bool> all;
+    in property <bool> none;
+    property <length> reach: Skin.handheld ? 6px : 2px;
+    property <length> pad: 6px;
+    height: 16px;
+    width: all-word.preferred-width + none-word.preferred-width + 4 * root.pad + 1px;
+    visible: root.set >= 0;
+    all-word := Text {
+        x: root.pad;
+        width: self.preferred-width;
+        text: Skin.upper(Words.all);
+        color: all-hit.has-hover ? Skin.cursor : root.all ? Skin.muted : Skin.dim;
+        font-family: Skin.display;
+        font-size: 10px;
+        font-weight: Skin.display-bold;
+        letter-spacing: 0.8px;
+        vertical-alignment: center;
+    }
+
+    Rectangle {
+        x: all-word.preferred-width + 2 * root.pad;
+        y: 3px;
+        width: 1px;
+        height: 10px;
+        background: Skin.line;
+    }
+
+    none-word := Text {
+        x: all-word.preferred-width + 3 * root.pad + 1px;
+        width: self.preferred-width;
+        text: Skin.upper(Words.none-of);
+        color: none-hit.has-hover ? Skin.cursor : root.none ? Skin.muted : Skin.dim;
+        font-family: Skin.display;
+        font-size: 10px;
+        font-weight: Skin.display-bold;
+        letter-spacing: 0.8px;
+        vertical-alignment: center;
+    }
+
+    all-hit := Focusable {
+        x: 0;
+        y: -root.reach;
+        width: all-word.preferred-width + 2 * root.pad;
+        height: 16px + 2 * root.reach;
+        nav: root.set >= 0 ? root.all-nav : Control.none;
+        nav-index: root.set;
+    }
+
+    none-hit := Focusable {
+        x: all-hit.width + 1px;
+        y: -root.reach;
+        width: none-word.preferred-width + 2 * root.pad;
+        height: 16px + 2 * root.reach;
+        nav: root.set >= 0 ? root.none-nav : Control.none;
+        nav-index: root.set;
+    }
+}

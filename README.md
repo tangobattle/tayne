@@ -58,6 +58,7 @@ tayne::app! {
 - `patch-cards.slint`, the patch cards, a list or in slots, the library beside them and what they add up to: `PatchCardsTab` and `PatchCardsOverlay`. Its global is `PatchCardsView`.
 - `auto-battle.slint`, the auto battle data and the library beside it: `AutoBattleTab` and `AutoBattleOverlay`. Its global is `AutoBattleView`. A game that deals the places by how often each chip was used sets `counted`, and those uses are what is edited.
 - `party.slint`, the navi's partners with the programs each carries, and the library beside them, of navis or of programs: `PartyTab` and `PartyOverlay`. Its global is `PartyView`.
+- `navi.slint`, the game's navis as cards and the build's navi beside them, with its choices and its forms if it has any: `NaviTab` and `NaviOverlay`. Its global is `NaviView`. An app with controls of its own around the page on a phone says how much room they take (`foot`, `bar`).
 - `navicust.slint`, the NaviCust and its programs: `NavicustTab` and `NavicustOverlay`. Its global is `NavicustView`. In Rust, `navicust` has the programs' shapes, where they end on the board, and what the pointer does there.
 - `parts.slint`, what the pages are made of: a chip's row, a count against its limit, a library's head and rows.
 - `lines.slint`: a part of a build that is a list (a folder, the auto battle data), only looked at, drawn with the folder editor's rows: `LinesPage` and `LinesSheet`.
