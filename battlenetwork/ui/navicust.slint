@@ -261,7 +261,7 @@ component Hatch inherits Rectangle {
 }
 
 // A plus part's cross: two bars of the board's dark, edge to edge (`bar` thick), over its color.
-component Cross inherits Rectangle {
+export component Cross inherits Rectangle {
     in property <length> bar: 3px;
     Rectangle {
         x: (parent.width - root.bar) / 2;
@@ -291,9 +291,10 @@ component Gap inherits Rectangle {
 // A cell of the grid: an empty cell of the board (on the command line, tinted), an empty one of the ring
 // (hatched), or a placed piece's color (a plus part's crossed; on the ring, hatched over), the gaps round it in the
 // plus part's cross's color within its piece and dark along the piece's edge, so a piece tells from the one next to it, even one of its color. A cell is a control:
-// the cursor goes over the board cell by cell.
+// the cursor goes over the board cell by cell (`still`: it doesn't, on a board only shown).
 component CellView inherits Rectangle {
     in property <BoardCell> cell;
+    in property <bool> still;
     in property <bool> command;
     in property <int> nav-index;
     property <bool> empty: !root.cell.filled;
@@ -374,8 +375,117 @@ component CellView inherits Rectangle {
     }
 
     Focusable {
-        nav: root.cell.kind == CellKind.none ? Control.none : Control.cell;
+        nav: root.still || root.cell.kind == CellKind.none ? Control.none : Control.cell;
         nav-index: root.nav-index;
+    }
+}
+
+// The board: its cells with what is placed on them, BN6's outlined in white within its ring, and the command line, marked
+// over them. `still`: only shown, no cell of it a control. (The command line's arrows are past its sides, 28 each way.)
+export component Board inherits Rectangle {
+    in property <[BoardCell]> cells;
+    in property <int> columns: 7;
+    in property <int> command: -1;
+    in property <bool> ring;
+    in property <int> board-x;
+    in property <int> board-y;
+    in property <int> board-columns;
+    in property <int> board-rows;
+    in property <length> cell;
+    in property <length> gap: 3px;
+    in property <bool> still;
+    property <length> pitch: root.cell + root.gap;
+    // The command line's arrows pulse, where the app has things move without end.
+    property <float> breath: Skin.idle-motion ? 0.6 + 0.4 * sin(animation-tick() / 900ms * 360deg) : 1;
+    width: root.columns * root.pitch - root.gap;
+    height: self.width;
+    Rectangle {
+        x: root.board-x * root.pitch - 3px;
+        y: root.board-y * root.pitch - 3px;
+        width: root.board-columns * root.pitch - root.gap + 6px;
+        height: root.board-rows * root.pitch - root.gap + 6px;
+        visible: root.ring;
+        border-width: 2px;
+        border-color: Skin.text;
+    }
+
+    for cell[i] in root.cells: CellView {
+        x: mod(i, root.columns) * root.pitch;
+        y: floor(i / root.columns) * root.pitch;
+        width: root.cell;
+        height: root.cell;
+        cell: cell;
+        still: root.still;
+        command: floor(i / root.columns) == root.command;
+        nav-index: i;
+        gap: root.gap;
+
+        Rectangle { }  // (Copied in.)
+    }
+
+    // The command line: a line over and under its row, over what is placed on it, and an arrow at each end.
+    Rectangle {
+        x: -28px;
+        y: root.command * root.pitch - 4px;
+        width: root.width + 56px;
+        height: root.cell + 8px;
+        visible: root.command >= 0;
+        Rectangle {
+            y: 0;
+            height: 2px;
+            background: Skin.cursor;
+        }
+
+        Rectangle {
+            y: parent.height - 2px;
+            height: 2px;
+            background: Skin.cursor;
+        }
+
+        ArrowRight {
+            x: 9px;
+            y: (parent.height - self.height) / 2;
+            opacity: root.breath;
+        }
+
+        ArrowLeft {
+            x: parent.width - 9px - self.width;
+            y: (parent.height - self.height) / 2;
+            opacity: root.breath;
+        }
+    }
+}
+
+// The color bar, as the game's NaviCust screen has it over its board: a frame round its `taken` slots, each a color
+// placed (in the order placed) or empty; a color past them goes on at the same pitch past the frame's end, spilling out
+// of it. It is as wide as the most it can show (`room` boxes), whether or not they are there.
+export component ColorBar inherits Rectangle {
+    in property <[ColorSlot]> slots;
+    in property <int> taken;
+    in property <int> room;
+    property <length> slot-width: 18px;
+    property <length> pitch: root.slot-width + 3px;
+    property <length> pad: 3px;
+    width: 2 * root.pad + max(root.taken, root.room) * root.pitch - 3px;
+    height: 12px + 2 * root.pad;
+    Rectangle {
+        x: 0;
+        width: 2 * root.pad + root.taken * root.pitch - 3px;
+        visible: root.slots.length > 0;
+        background: Skin.inset;
+        border-width: 1px;
+        border-color: Skin.line;
+    }
+
+    for slot[i] in root.slots: Rectangle {
+        x: root.pad + i * root.pitch;
+        y: root.pad;
+        width: root.slot-width;
+        height: 12px;
+        background: slot.filled ? slot.tone : transparent;
+        // (An empty slot: its place, faintly.)
+        border-width: slot.filled ? 0px : 1px;
+        border-color: Skin.line;
     }
 }
 
@@ -795,6 +905,54 @@ component KeyEntry inherits Rectangle {
     }
 }
 
+// The key under the board: what a cell of the board is, the command line, a plus part and, where the board has a `ring`,
+// what is out of bounds. On one line where the language's words leave it the `room`, else on two; or a `column`, a line
+// each.
+export component BoardKey inherits Rectangle {
+    in property <length> room;
+    in property <bool> ring;
+    in property <bool> column;
+    property <length> whole: board.width + line.width + plus.width + 2 * 16px + (root.ring ? 16px + ring-key.width : 0px);
+    out property <int> lines: root.column ? (root.ring ? 4 : 3) : root.whole > root.room ? 2 : 1;
+    // (The screenshot pass is told if it doesn't fit even on two lines.)
+    property <bool> over: Skin.audit && !root.column && root.lines == 2 && max(line.x + line.width, root.ring ? ring-key.x + ring-key.width : plus.width) > root.room + 0.5px;
+    width: root.room;
+    height: root.column ? root.lines * 20px - 6px : root.lines == 2 ? 36px : 14px;
+    changed over => {
+        if root.over {
+            Audit.clipped("the NaviCust's key");
+        }
+    }
+    board := KeyEntry {
+        x: 0;
+        y: 0;
+        text: Words.board;
+        swatch: 0;
+    }
+
+    line := KeyEntry {
+        x: root.column ? 0px : board.width + 16px;
+        y: root.column ? 20px : 0px;
+        text: Words.command-line;
+        swatch: 1;
+    }
+
+    plus := KeyEntry {
+        x: root.column || root.lines == 2 ? 0px : line.x + line.width + 16px;
+        y: root.column ? 40px : root.lines == 2 ? 22px : 0px;
+        text: Words.plus-part;
+        swatch: 2;
+    }
+
+    ring-key := KeyEntry {
+        x: root.column ? 0px : plus.x + plus.width + 16px;
+        y: root.column ? 60px : plus.y;
+        visible: root.ring;
+        text: Words.out-of-bounds;
+        swatch: 3;
+    }
+}
+
 // The programs: their title (lit while the cursor is in them), what the game's rules have against the NaviCust after it
 // (`note`: a phone's sheet's), the search, and the list, open to pick from; with a piece in hand and the pointer over
 // them, the remove look (a click there puts it away). Beside the board on a desktop, a phone's sheet's
@@ -952,11 +1110,7 @@ export component NavicustTab inherits Rectangle {
     property <length> head-height: NavicustView.board ? (Skin.handheld ? 36px : 44px) : 0px;
     property <length> board-top: root.board-y + root.head-height;
     property <length> key-y: root.board-top + root.board-height + 12px;
-    property <length> key-width: 4 * 20px + 3 * 16px + board-key-word.preferred-width + line-key-word.preferred-width + plus-key-word.preferred-width + (NavicustView.ring ? ring-key-word.preferred-width : -36px);
-    property <int> key-lines: root.key-width > root.board-width ? 2 : 1;
-    property <length> key-height: root.key-lines == 2 ? 36px : 14px;
-    // (The screenshot pass is told if the key doesn't fit even on two lines. Sideways it is a column beside the board.)
-    property <bool> key-over: Skin.audit && !Held.sideways && root.key-lines == 2 && max(line-key.x + line-key.width, ring-key.x + ring-key.width) > root.board-width + 0.5px;
+    property <length> key-height: key.lines == 2 ? 36px : 14px;
     // The list, and the effects and bugs beside it (on a phone, a line each under the board). The board's column
     // is BN6's board's width in every game, so the columns are where they are whatever the game.
     property <length> list-x: Skin.upright ? 0px : Held.sideways ? (NavicustView.board ? root.frame-width + 12px : 0px) : 436px + 24px;
@@ -974,8 +1128,6 @@ export component NavicustTab inherits Rectangle {
     property <length> facts-y: root.board-top + 12px + root.key-count * 20px + 6px;
     property <length> notice-y: root.board-top + root.board-height - 12px - 16px;
     property <length> fact-pitch: max(36px, (root.notice-y - 6px - root.facts-y) / 2);
-    // The command line's arrows pulse, where the app has things move without end.
-    property <float> breath: Skin.idle-motion ? 0.6 + 0.4 * sin(animation-tick() / 900ms * 360deg) : 1;
     // ---- The strip: the program under the cursor (or the pointer): where it compresses into another shape, its
     // compressed shape then its whole one, each over its word (else its one shape); its name in its color, the game's
     // description of it, and the colors it comes in, the row's outlined.
@@ -984,59 +1136,15 @@ export component NavicustTab inherits Rectangle {
     property <length> words-x: root.strip-x + 16px + 2 * root.shape-width + 8px + 16px;
     // (Beside the board the strip is narrower, and its description takes two lines.)
     property <length> name-y: root.top + (root.strip-aside ? 10px : 19px);
-    // The color bar: after
-    // the title on its line, as the game's is over its board, a frame round its slots, each a color placed (in the
-    // order placed) or empty; a color past them goes on at the same pitch past the frame's end, spilling out of it.
-    // The room for the most it can show is kept whether or not they are there.
-    property <length> slot-width: 18px;
-    property <length> slot-height: 12px;
-    property <length> slot-pitch: root.slot-width + 3px;
-    property <length> bar-pad: 3px;
+    // The color bar is after the title, on its line.
     property <length> bar-x: board-title.x + board-title.preferred-width + 16px;
-    property <length> bar-y: root.board-y + (root.head-height - root.slot-height) / 2;
-    property <length> bar-width: 2 * root.bar-pad + max(NavicustView.bar-slots, NavicustView.bar-room) * root.slot-pitch - 3px;
     // (The screenshot pass is told if the bar runs into CLEAR.)
-    property <bool> bar-over: Skin.audit && NavicustView.board && NavicustView.color-bar.length > 0 && root.bar-x + root.bar-width > clear.x + clear.pad - 12px;
+    property <bool> bar-over: Skin.audit && NavicustView.board && NavicustView.color-bar.length > 0 && root.bar-x + color-bar.width > clear.x + clear.pad - 12px;
 
     changed bar-over => {
         if root.bar-over {
             Audit.clipped("the NaviCust's color bar");
         }
-    }
-
-    changed key-over => {
-        if root.key-over {
-            Audit.clipped("the NaviCust's key");
-        }
-    }
-
-    // (The words measured, for the key's lines.)
-    board-key-word := Text {
-        visible: false;
-        text: Words.board;
-        font-family: Skin.body;
-        font-size: 12px;
-    }
-
-    line-key-word := Text {
-        visible: false;
-        text: Words.command-line;
-        font-family: Skin.body;
-        font-size: 12px;
-    }
-
-    plus-key-word := Text {
-        visible: false;
-        text: Words.plus-part;
-        font-family: Skin.body;
-        font-size: 12px;
-    }
-
-    ring-key-word := Text {
-        visible: false;
-        text: Words.out-of-bounds;
-        font-family: Skin.body;
-        font-size: 12px;
     }
 
     // (Under everything: with a piece in hand, a click where nothing else takes it, off the board and the list's
@@ -1210,27 +1318,13 @@ export component NavicustTab inherits Rectangle {
         color: NavicustView.in-list ? Skin.muted : Skin.cursor;
     }
 
-    Rectangle {
+    color-bar := ColorBar {
         x: root.bar-x;
-        y: root.bar-y - root.bar-pad;
-        width: 2 * root.bar-pad + NavicustView.bar-slots * root.slot-pitch - 3px;
-        height: root.slot-height + 2 * root.bar-pad;
-        visible: NavicustView.board && NavicustView.color-bar.length > 0;
-        background: Skin.inset;
-        border-width: 1px;
-        border-color: Skin.line;
-    }
-
-    for slot[i] in NavicustView.color-bar: Rectangle {
-        x: root.bar-x + root.bar-pad + i * root.slot-pitch;
-        y: root.bar-y;
-        width: root.slot-width;
-        height: root.slot-height;
+        y: root.board-y + (root.head-height - self.height) / 2;
         visible: NavicustView.board;
-        background: slot.filled ? slot.tone : transparent;
-        // (An empty slot: its place, faintly.)
-        border-width: slot.filled ? 0px : 1px;
-        border-color: Skin.line;
+        slots: NavicustView.color-bar;
+        taken: NavicustView.bar-slots;
+        room: NavicustView.bar-room;
     }
 
     if NavicustView.board: Rectangle {
@@ -1238,60 +1332,19 @@ export component NavicustTab inherits Rectangle {
         y: root.board-top;
         width: root.board-width;
         height: root.board-height;
-        // (BN6's board, outlined in white within its ring.)
-        Rectangle {
-            x: root.grid-x + NavicustView.board-x * root.pitch - 3px;
-            y: root.grid-y + NavicustView.board-y * root.pitch - 3px;
-            width: NavicustView.board-columns * root.pitch - root.gap + 6px;
-            height: NavicustView.board-rows * root.pitch - root.gap + 6px;
-            visible: NavicustView.ring;
-            border-width: 2px;
-            border-color: Skin.text;
-        }
-
-        for cell[i] in NavicustView.cells: CellView {
-            x: root.grid-x + mod(i, NavicustView.columns) * root.pitch;
-            y: root.grid-y + floor(i / NavicustView.columns) * root.pitch;
-            width: root.cell;
-            height: root.cell;
-            cell: cell;
-            command: floor(i / NavicustView.columns) == NavicustView.command;
-            nav-index: i;
+        Board {
+            x: root.grid-x;
+            y: root.grid-y;
+            cells: NavicustView.cells;
+            columns: NavicustView.columns;
+            command: NavicustView.command;
+            ring: NavicustView.ring;
+            board-x: NavicustView.board-x;
+            board-y: NavicustView.board-y;
+            board-columns: NavicustView.board-columns;
+            board-rows: NavicustView.board-rows;
+            cell: root.cell;
             gap: root.gap;
-
-            Rectangle { }  // (Copied in.)
-        }
-
-        // The command line: a line over and under its row, over what is placed on it, and an arrow at each end.
-        Rectangle {
-            x: root.grid-x - 28px;
-            y: root.grid-y + NavicustView.command * root.pitch - 4px;
-            width: root.grid-width + 56px;
-            height: root.cell + 8px;
-            visible: NavicustView.command >= 0;
-            Rectangle {
-                y: 0;
-                height: 2px;
-                background: Skin.cursor;
-            }
-
-            Rectangle {
-                y: parent.height - 2px;
-                height: 2px;
-                background: Skin.cursor;
-            }
-
-            ArrowRight {
-                x: 9px;
-                y: (parent.height - self.height) / 2;
-                opacity: root.breath;
-            }
-
-            ArrowLeft {
-                x: parent.width - 9px - self.width;
-                y: (parent.height - self.height) / 2;
-                opacity: root.breath;
-            }
         }
 
         // The cells a piece was just put down on.
@@ -1403,39 +1456,14 @@ export component NavicustTab inherits Rectangle {
         }
     }
 
-    // ---- The key under the board: on one line where the language's words leave it the room, else on two (which
-    // depends on the language alone).
-    // (Sideways, a line each in the column beside the board.)
-    board-key := KeyEntry {
+    // ---- The key under the board. (Sideways, in the column beside it.)
+    key := BoardKey {
         x: Held.sideways ? root.column-x : 0px;
         y: Held.sideways ? root.board-top + 12px : root.key-y;
         visible: NavicustView.board && !root.tools-over-key;
-        text: Words.board;
-        swatch: 0;
-    }
-
-    line-key := KeyEntry {
-        x: Held.sideways ? root.column-x : board-key.width + 16px;
-        y: Held.sideways ? board-key.y + 20px : root.key-y;
-        visible: NavicustView.board && !root.tools-over-key;
-        text: Words.command-line;
-        swatch: 1;
-    }
-
-    plus-key := KeyEntry {
-        x: Held.sideways ? root.column-x : root.key-lines == 2 ? 0px : line-key.x + line-key.width + 16px;
-        y: Held.sideways ? line-key.y + 20px : root.key-y + (root.key-lines == 2 ? 22px : 0px);
-        visible: NavicustView.board && !root.tools-over-key;
-        text: Words.plus-part;
-        swatch: 2;
-    }
-
-    ring-key := KeyEntry {
-        x: Held.sideways ? root.column-x : plus-key.x + plus-key.width + 16px;
-        y: Held.sideways ? plus-key.y + 20px : plus-key.y;
-        visible: NavicustView.board && NavicustView.ring && !root.tools-over-key;
-        text: Words.out-of-bounds;
-        swatch: 3;
+        room: root.board-width;
+        ring: NavicustView.ring;
+        column: Held.sideways;
     }
 
     // (Why the piece in hand couldn't be put down: the strip's refusal, at its top right as every tab's strip has it;

@@ -57,6 +57,7 @@ tayne::app! {
 - `folder.slint`, the folder and the library beside it: `FolderTab`, and on a phone `FolderOverlay`. Its global is `FolderView`.
 - `navicust.slint`, the NaviCust and its programs: `NavicustTab` and `NavicustOverlay`. Its global is `NavicustView`. In Rust, `navicust` has the programs' shapes, where they end on the board, and what the pointer does there.
 - `parts.slint`, what the pages are made of: a chip's row, a count against its limit, a library's head and rows.
+- `navicust_view.slint`: a NaviCust that is only looked at, drawn with its editor's board. `NavicustPage` fills a page and scrolls, `NavicustSheet` is as tall as it needs; each is given its own `NavicustBuild`, so more than one can be on the screen.
 
 An app with the pages supplies one more file, `battlenetwork.slint`:
 

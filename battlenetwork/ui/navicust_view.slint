@@ -1,0 +1,263 @@
+// A build's NaviCust, only shown: the board as its editor draws it, framed, with the colors placed over it and its key
+// under it, and the programs on it, each with what it does. `NavicustPage` fills a page and scrolls where it has to;
+// `NavicustSheet` is as tall as it needs, for a sheet of a whole build.
+//
+// More than one build can be on the screen, so each is given its own `NavicustBuild`.
+
+import { Layout, Words } from "@app/battlenetwork.slint";
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { PanelBack } from "@tayne/panels.slint";
+import { ScrollPage } from "@tayne/scroll.slint";
+import { Label } from "@tayne/text.slint";
+import { Board, BoardCell, BoardKey, ColorBar, ColorSlot, Cross } from "navicust.slint";
+
+// A program placed: its color, whether it is a plus part, its name, and what the game says of it.
+export struct PlacedProgram {
+    tone: color,
+    plus: bool,
+    name: string,
+    description: string,
+}
+
+// A NaviCust, as `NavicustView` has the one being edited: the grid as drawn, the board's own cells in it, and the color
+// bar. `style` is what the game calls the navi's style, where it has them.
+export struct NavicustBuild {
+    columns: int,
+    cells: [BoardCell],
+    command: int,
+    ring: bool,
+    board-x: int,
+    board-y: int,
+    board-columns: int,
+    board-rows: int,
+    color-bar: [ColorSlot],
+    bar-slots: int,
+    style: string,
+    programs: [PlacedProgram],
+}
+
+// The board's pane: its title (`titled`) with the colors after it and the style at the right, the board in the middle,
+// and the key under the frame.
+component BoardPane inherits Rectangle {
+    in property <NavicustBuild> build;
+    in property <string> face;
+    in property <length> cell;
+    in property <bool> titled: true;
+    property <length> head: Skin.handheld ? 36px : 44px;
+    property <length> pad-y: Skin.handheld ? 12px : 16px;
+    height: frame.height + 12px + key.height;
+    frame := PanelBack {
+        x: 0;
+        y: 0;
+        height: root.head + board.height + 2 * root.pad-y;
+    }
+
+    title := Label {
+        x: 12px;
+        y: 0;
+        width: root.titled ? min(self.preferred-width, root.width / 2) : 0px;
+        height: root.head;
+        visible: root.titled;
+        text: Skin.upper(Words.navicust);
+        color: Skin.cursor;
+    }
+
+    bar := ColorBar {
+        x: root.titled ? title.x + title.width + 16px : 12px;
+        y: (root.head - self.height) / 2;
+        slots: root.build.color-bar;
+        taken: root.build.bar-slots;
+        room: root.build.color-bar.length;
+    }
+
+    Text {
+        x: bar.x + bar.width + 12px;
+        y: 0;
+        width: max(0px, root.width - self.x - 12px);
+        height: root.head;
+        text: root.build.style;
+        color: Skin.text;
+        font-family: root.face;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    board := Board {
+        x: (root.width - self.width) / 2;
+        y: root.head + root.pad-y;
+        cells: root.build.cells;
+        columns: max(1, root.build.columns);
+        command: root.build.command;
+        ring: root.build.ring;
+        board-x: root.build.board-x;
+        board-y: root.build.board-y;
+        board-columns: root.build.board-columns;
+        board-rows: root.build.board-rows;
+        cell: root.cell;
+        still: true;
+    }
+
+    key := BoardKey {
+        x: 0;
+        y: frame.height + 12px;
+        room: root.width;
+        ring: root.build.ring;
+    }
+}
+
+// The programs placed, a row each, as the editor's list has them: the color, the name, and what it does after it (under
+// it where the row is too narrow for both).
+component PlacedPrograms inherits Rectangle {
+    in property <NavicustBuild> build;
+    in property <string> face;
+    property <bool> stacked: self.width < 360px;
+    property <length> pitch: (root.stacked ? 40px : Layout.list-row) + 2px;
+    height: 28px + root.build.programs.length * root.pitch;
+    Label {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 20px;
+        text: Skin.upper(Words.programs);
+    }
+
+    for program[i] in root.build.programs: Rectangle {
+        y: 28px + i * root.pitch;
+        height: root.pitch - 2px;
+        Rectangle {
+            x: 8px;
+            y: (parent.height - 14px) / 2;
+            width: 14px;
+            height: 14px;
+            background: program.tone;
+            Cross {
+                visible: program.plus;
+                bar: 1.5px;
+            }
+        }
+
+        name := Text {
+            x: 32px;
+            y: root.stacked ? 2px : 0px;
+            width: root.stacked ? max(0px, parent.width - self.x - 8px) : 112px;
+            height: root.stacked ? 18px : parent.height;
+            text: program.name;
+            color: Skin.text;
+            font-family: root.face;
+            font-size: Skin.handheld ? 14px : 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        Text {
+            x: root.stacked ? name.x : name.x + name.width + 8px;
+            y: root.stacked ? 20px : 0px;
+            width: max(0px, parent.width - self.x - 8px);
+            height: root.stacked ? 18px : parent.height;
+            text: program.description;
+            color: Skin.muted;
+            font-family: root.face;
+            font-size: 12px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// The page. The programs are beside the board, or under it, whichever leaves the board larger; where it is as narrow as
+// a phone, the board has its width, and all of it scrolls.
+export component NavicustPage inherits Rectangle {
+    in property <NavicustBuild> build;
+    // What the game's own words are set in.
+    in property <string> face;
+    in property <Control> nav;
+    property <int> columns: max(1, root.build.columns);
+    property <length> gap: 3px;
+    property <length> pad-x: Skin.handheld ? 26px : 34px;
+    property <bool> narrow: self.width < 440px;
+    // (What the pane takes over and under its cells: its head, its padding, and the key on two lines.)
+    property <length> around: (Skin.handheld ? 36px + 24px : 44px + 32px) + 48px - root.gap;
+    property <length> most: root.columns > 5 ? 50px : 64px;
+    property <length> beside: min(root.most, (root.height - root.around) / root.columns - root.gap, (root.width - 24px - 240px - 2 * root.pad-x) / root.columns - root.gap);
+    property <length> over: min(root.most, (root.height * 0.62 - root.around) / root.columns - root.gap);
+    property <bool> under: root.narrow || root.over > root.beside;
+    property <length> across: (root.width - 12px - 2 * root.pad-x) / root.columns - root.gap;
+    property <length> cell: max(16px, floor((root.narrow ? min(root.most, root.across) : max(root.over, root.beside)) / 1px) * 1px);
+    property <length> pane-width: max(300px, root.columns * (root.cell + root.gap) - root.gap + 2 * root.pad-x);
+    if !root.under: BoardPane {
+        x: 0;
+        y: 0;
+        width: root.pane-width;
+        build: root.build;
+        face: root.face;
+        cell: root.cell;
+    }
+
+    if !root.under: list := ScrollPage {
+        x: root.pane-width + 24px;
+        width: max(0px, root.width - self.x);
+        nav: root.nav;
+        content-height: beside-programs.height;
+        beside-programs := PlacedPrograms {
+            x: 0;
+            y: 0;
+            width: list.view-width;
+            build: root.build;
+            face: root.face;
+        }
+    }
+
+    if root.under: all := ScrollPage {
+        nav: root.nav;
+        content-height: pane.height + 16px + under-programs.height;
+        pane := BoardPane {
+            x: 0;
+            y: 0;
+            width: all.view-width;
+            build: root.build;
+            face: root.face;
+            cell: root.cell;
+        }
+
+        under-programs := PlacedPrograms {
+            x: 0;
+            y: pane.height + 16px;
+            width: all.view-width;
+            build: root.build;
+            face: root.face;
+        }
+    }
+}
+
+// The whole of it, one under the other, with nothing that scrolls. (What holds it names it.)
+export component NavicustSheet inherits Rectangle {
+    in property <NavicustBuild> build;
+    // What the game's own words are set in.
+    in property <string> face;
+    property <int> columns: max(1, root.build.columns);
+    property <length> cell: clamp(floor(((root.width - 60px) / root.columns - 3px) / 1px) * 1px, 16px, root.columns > 5 ? 34px : 46px);
+    min-height: pane.height + 16px + programs.height;
+    max-height: self.min-height;
+    pane := BoardPane {
+        x: 0;
+        y: 0;
+        width: root.width;
+        build: root.build;
+        face: root.face;
+        cell: root.cell;
+        titled: false;
+    }
+
+    programs := PlacedPrograms {
+        x: 0;
+        y: pane.height + 16px;
+        width: root.width;
+        build: root.build;
+        face: root.face;
+    }
+}
