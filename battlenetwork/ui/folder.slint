@@ -115,7 +115,7 @@ export global FolderDrag {
 }
 
 // One of the folder's counts, by its word.
-component FolderCountBox inherits CountBox {
+export component FolderCountBox inherits CountBox {
     in property <FolderCount> count;
     property <bool> memory: root.count.kind == FolderCountKind.regular || root.count.kind == FolderCountKind.tag;
     label: Words.folder-count(root.count.kind == FolderCountKind.chips ? 0 : root.count.kind == FolderCountKind.navi ? 1 : root.count.kind == FolderCountKind.mega ? 2 : root.count.kind == FolderCountKind.giga ? 3 : root.count.kind == FolderCountKind.dark ? 4 : root.count.kind == FolderCountKind.regular ? 5 : 6);
