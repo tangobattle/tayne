@@ -43,6 +43,8 @@ component Accent inherits Rectangle {
 export component DialogFrame inherits Rectangle {
     in property <string> title;
     in property <color> tone: Skin.text;
+    // (A title in capitals is spread; a sentence isn't.)
+    in property <length> title-tracking: Skin.title-tracking * 0.7;
     in property <length> panel-width: 540px;
     // It is no wider than this, whatever it asks for.
     in property <length> most: 100000px;
@@ -89,7 +91,7 @@ export component DialogFrame inherits Rectangle {
             font-family: Skin.display;
             font-size: 20px;
             font-weight: Skin.display-bold;
-            letter-spacing: Skin.title-tracking * 0.7;
+            letter-spacing: root.title-tracking;
             vertical-alignment: center;
             wrap: word-wrap;
         }

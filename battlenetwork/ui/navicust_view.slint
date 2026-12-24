@@ -187,7 +187,7 @@ export component NavicustPage inherits Rectangle {
     property <length> over: min(root.most, (root.height * 0.62 - root.around) / root.columns - root.gap);
     property <bool> under: root.narrow || root.over > root.beside;
     property <length> across: (root.width - 12px - 2 * root.pad-x) / root.columns - root.gap;
-    property <length> cell: max(16px, floor((root.narrow ? min(root.most, root.across) : max(root.over, root.beside)) / 1px) * 1px);
+    property <length> cell: max(12px, floor((root.narrow ? min(root.most, root.across) : max(root.over, root.beside)) / 1px) * 1px);
     property <length> pane-width: max(300px, root.columns * (root.cell + root.gap) - root.gap + 2 * root.pad-x);
     if !root.under: BoardPane {
         x: 0;
