@@ -6,6 +6,8 @@
 //! whose first is `none`), and `skin.slint`, with how it looks (`Skin`). [`app!`] ties the two halves together.
 //!
 //! With the feature `files`: the player's files, chosen and saved (`files`), and the clipboard (`clipboard`).
+//!
+//! With the feature `input`: which keys and gamepad inputs press an app's buttons, and what is held (`input`).
 
 mod app;
 #[cfg(feature = "files")]
@@ -13,6 +15,8 @@ pub mod clipboard;
 #[cfg(feature = "files")]
 pub mod files;
 mod held;
+#[cfg(feature = "input")]
+pub mod input;
 mod nav;
 mod scroll;
 

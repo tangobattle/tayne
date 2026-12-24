@@ -1,0 +1,88 @@
+// What presses each of an app's buttons, a row each.
+
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { KeyCap } from "controls.slint";
+import { FaceButton, PadButton } from "hints.slint";
+import { Focusable } from "nav.slint";
+import { RowBack } from "rows.slint";
+import { Value } from "text.slint";
+
+// One thing that presses a button: a key's or a pad's cap, or, for a pad's `face` button, that drawn.
+export struct BindingCap {
+    text: string,
+    face: PadButton,
+}
+
+component Cap inherits Rectangle {
+    in property <BindingCap> cap;
+    property <bool> face: root.cap.face != PadButton.none;
+    width: root.face ? 20px : key.width;
+    key := KeyCap {
+        x: 0;
+        text: root.face ? "" : root.cap.text;
+    }
+
+    FaceButton {
+        visible: root.face;
+        button: root.cap.face;
+    }
+}
+
+// A button's row: its name, and from `column` on the caps of all that presses it. Enter on it is the app's to answer:
+// it opens a list, to add one or to take one away. While the app waits for the one to add (`asking`), the row says
+// `ask` in the caps' place; while one of them is held (`held`), it is lit.
+export component BindingRow inherits Rectangle {
+    in property <string> name;
+    in property <[BindingCap]> caps;
+    in property <bool> held;
+    in property <bool> asking;
+    in property <string> ask;
+    in property <length> column;
+    in property <Control> nav;
+    in property <int> nav-index;
+    height: 44px;
+    accessible-role: button;
+    accessible-label: root.name;
+    RowBack {
+        chosen: root.held;
+        hover: hit.has-hover;
+    }
+
+    hit := Focusable {
+        nav: root.nav;
+        nav-index: root.nav-index;
+    }
+
+    Value {
+        x: 0;
+        width: root.column - 12px;
+        text: root.name;
+    }
+
+    Text {
+        x: root.column;
+        width: parent.width - self.x;
+        text: root.asking ? root.ask : root.caps.length == 0 ? "—" : "";
+        color: root.asking ? Skin.cursor : Skin.dim;
+        font-family: Skin.body;
+        font-size: 14px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Rectangle {
+        x: root.column;
+        width: parent.width - self.x;
+        clip: true;
+        visible: !root.asking;
+        HorizontalLayout {
+            x: 0;
+            width: self.preferred-width;
+            spacing: 6px;
+            for cap in root.caps: Cap {
+                cap: cap;
+            }
+        }
+    }
+}
