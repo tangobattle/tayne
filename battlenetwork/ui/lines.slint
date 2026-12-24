@@ -5,7 +5,6 @@
 import { Layout } from "@app/battlenetwork.slint";
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
-import { Rule } from "@tayne/panels.slint";
 import { ScrollPage } from "@tayne/scroll.slint";
 import { Label } from "@tayne/text.slint";
 import { ChipCell, ChipRow } from "parts.slint";
@@ -25,7 +24,7 @@ export struct BuildLine {
 
 // The space over a title.
 global Sections {
-    out property <length> gap: 14px;
+    out property <length> gap: 6px;
     // What the spaces in a column take.
     public pure function all(lines: [BuildLine]) -> length {
         return lines.length == 0 ? 0px : lines[lines.length - 1].section * self.gap;
@@ -41,15 +40,13 @@ export component BuildLineRow inherits Rectangle {
     in property <string> face;
     height: Layout.chip-row;
     if root.line.title: Label {
+        // (Near the lines under it, as the editor's titles are.)
         x: 8px;
-        y: 0;
+        y: max(0px, parent.height - 6px - self.height);
         width: parent.width - 16px;
-        height: parent.height - 1px;
+        height: 14px;
         text: Skin.upper(root.line.chip.name);
         color: root.line.chip.flagged ? Skin.bad : Skin.muted;
-    }
-    if root.line.title: Rule {
-        y: parent.height - 1px;
     }
     if !root.line.title: ChipRow {
         x: 0;
