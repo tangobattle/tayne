@@ -64,7 +64,6 @@ export struct FolderNames {
 export global FolderView {
     // What is said in place of the folder's own words; nothing, for a folder.
     in property <FolderNames> names;
-    out property <string> title: self.names.title == "" ? Words.folder : self.names.title;
     public pure function place(i: int) -> string {
         return self.names.places.length > 0 ? self.names.places[i] : i < 9 ? "0\{i + 1}" : "\{i + 1}";
     }
@@ -75,7 +74,6 @@ export global FolderView {
     // and the focus stays on the entry clicked: the mark is what shows it); -1, no entry marked.
     in property <[ChipCell]> slots;
     in property <int> slot;
-    out property <int> marked: (self.in-library || Nav.id == Control.slot) ? self.slot : -1;
     // What it holds of each thing it is limited in, the chips first; and the memory the Regular chip and the tag chips
     // take. `has-regular`, `has-tags`: the game's folders have them. `holds`: there is a chip in it.
     in property <[FolderCount]> counts;
@@ -102,6 +100,16 @@ export global FolderView {
     in property <bool> in-library;
     // The library's chip being dragged into the folder, as an entry would show it.
     in property <ChipCell> ghost;
+}
+
+// The folder's entry marked (-1: none), the one the cursor is on, or was on before it went to the library; and the
+// folder's title.
+// (Apart from `FolderView`, which an app can have in a Slint library of its own: a global there reads that
+// library's copy of `Nav`, not the window's.)
+export global FolderMark {
+    out property <int> marked: (FolderView.in-library || Nav.id == Control.slot) ? FolderView.slot : -1;
+    // (Its own, or the folder's word.)
+    out property <string> title: FolderView.names.title == "" ? Words.folder : FolderView.names.title;
 }
 
 // Where entry `i` would be while one is dragged: at the place it shifts to (the dragged one where it would land). A
@@ -309,7 +317,7 @@ export component FolderTab inherits Rectangle {
         width: root.pane-width - 24px;
         height: Held.sideways || root.two-lines ? 14px : 44px;
         visible: !Skin.upright;
-        text: Skin.upper(FolderView.title);
+        text: Skin.upper(FolderMark.title);
         color: FolderView.in-library ? Skin.muted : Skin.cursor;
     }
 
@@ -398,7 +406,7 @@ export component FolderTab inherits Rectangle {
             height: root.slot-pitch - 2px;
             chip: chip;
             index: i;
-            chosen: i == FolderView.marked;
+            chosen: i == FolderMark.marked;
             dx: root.slot-x(FolderDrag.shown(i)) - self.x;
             dy: root.slot-y(FolderDrag.shown(i)) - self.y;
             gone: FolderDrag.on && i == Drag.from;
@@ -505,7 +513,7 @@ export component FolderTab inherits Rectangle {
             count: FolderView.slots.length;
             row-height: row-of.tall;
             // (While an entry is dragged, the gap is where it is: no row is marked.)
-            chosen: FolderDrag.on ? -1 : FolderView.marked;
+            chosen: FolderDrag.on ? -1 : FolderMark.marked;
             // (A mouse's drag on an entry moves it: the wheel scrolls.)
             mouse-pan: false;
             for at in folder.shown: SlotRow {

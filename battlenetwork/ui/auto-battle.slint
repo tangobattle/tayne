@@ -53,7 +53,6 @@ export global AutoBattleView {
     // phone's line over the places.
     // A place a problem is about has its name red.
     in property <string> problems;
-    out property <int> marked: (self.in-library || Nav.id == Control.places-place) ? self.place : -1;
     // Where the place a chip just went into is (its column, row and section), counted: it flashes.
     in property <int> landed-column;
     in property <int> landed-row;
@@ -85,6 +84,13 @@ export global AutoBattleView {
     // place a drag let go was refused at, counted: it shakes.
     in property <PlaceLine> lifted;
     in property <int> refused-place: -1;
+}
+
+// The place marked (-1: none): the one the cursor is on, or was on before it went to the library.
+// (Apart from `AutoBattleView`, which an app can have in a Slint library of its own: a global there reads that
+// library's copy of `Nav`, not the window's.)
+export global PlaceMark {
+    out property <int> marked: (AutoBattleView.in-library || Nav.id == Control.places-place) ? AutoBattleView.place : -1;
 }
 
 // A place being dragged (`Drag`): where it would land (`to`, a place), and whether it trades places with what is
@@ -384,7 +390,7 @@ export component AutoBattleTab inherits Rectangle {
             width: line.title ? page.view-width - 12px : root.place-width;
             height: root.pitch - 2px;
             line: line;
-            chosen: !line.title && line.place == AutoBattleView.marked;
+            chosen: !line.title && line.place == PlaceMark.marked;
             dx: (AutoBattleView.lines[k + self.step].column - line.column) * (root.place-width + 12px) + (!line.title && line.place == AutoBattleView.refused-place ? shake.dx : 0px);
             dy: (AutoBattleView.lines[k + self.step].row - line.row) * root.pitch;
             gone: PlaceDrag.on && !line.title && line.place == Drag.from;

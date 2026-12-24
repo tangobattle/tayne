@@ -88,7 +88,6 @@ export global PatchCardsView {
     // clicked: the mark is what shows it); -1, none marked.
     in property <[PatchCardRow]> installed;
     in property <int> slot;
-    out property <int> marked: (self.in-library || Nav.id == Control.card) ? self.slot : -1;
     in property <PatchCardCounts> counts;
     // A card that is in can be switched off, and stays in: each has a box for it, which tells the app
     // (`Nav.choose(Control.card, row, 1)`).
@@ -118,6 +117,13 @@ export global PatchCardsView {
     // The cursor is on a card of the library that is in: Confirm (and Del) take it out again.
     in property <bool> on-installed;
 
+}
+
+// The card marked (-1: none): the one the cursor is on, or was on before it went to the library.
+// (Apart from `PatchCardsView`, which an app can have in a Slint library of its own: a global there reads that
+// library's copy of `Nav`, not the window's.)
+export global CardMark {
+    out property <int> marked: (PatchCardsView.in-library || Nav.id == Control.card) ? PatchCardsView.slot : -1;
 }
 
 // A slot's name in a box (EXE4's 0A to 0F).
@@ -631,7 +637,7 @@ export component PatchCardsTab inherits Rectangle {
             card: PatchCardsView.installed[self.index];
             nav-index: self.index;
             slotted: PatchCardsView.counts.slotted;
-            chosen: self.index == PatchCardsView.marked;
+            chosen: self.index == CardMark.marked;
             dy: (CardDrag.shown(self.index) - self.index) * cards.pitch;
             gone: CardDrag.on && self.index == Drag.from;
         }
