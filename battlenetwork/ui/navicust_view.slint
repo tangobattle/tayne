@@ -1,5 +1,5 @@
-// A build's NaviCust, only shown: the board as its editor draws it, framed, with the colors placed over it and its key
-// under it, and the programs on it, each with what it does. `NavicustPage` fills a page and scrolls where it has to;
+// A build's NaviCust, only shown: the board as its editor draws it, with the colors placed over it and its key under
+// it, and the programs on it, each with what it does. `NavicustPage` fills a page and scrolls where it has to;
 // `NavicustSheet` is as tall as it needs, for a sheet of a whole build.
 //
 // More than one build can be on the screen, so each is given its own `NavicustBuild`.
@@ -7,7 +7,6 @@
 import { Layout, Words } from "@app/battlenetwork.slint";
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
-import { PanelBack } from "@tayne/panels.slint";
 import { ScrollPage } from "@tayne/scroll.slint";
 import { Label } from "@tayne/text.slint";
 import { Board, BoardCell, BoardKey, ColorBar, ColorSlot, Cross } from "navicust.slint";
@@ -37,34 +36,16 @@ export struct NavicustBuild {
     programs: [PlacedProgram],
 }
 
-// The board's pane: its title (`titled`) with the colors after it and the style at the right, the board in the middle,
-// and the key under the frame.
+// The board, in the middle: the colors over it with the style at the right, and the key under it, in line with its cells.
 component BoardPane inherits Rectangle {
     in property <NavicustBuild> build;
     in property <string> face;
     in property <length> cell;
-    in property <bool> titled: true;
-    property <length> head: Skin.handheld ? 36px : 44px;
-    property <length> pad-y: Skin.handheld ? 12px : 16px;
-    height: frame.height + 12px + key.height;
-    frame := PanelBack {
-        x: 0;
-        y: 0;
-        height: root.head + board.height + 2 * root.pad-y;
-    }
-
-    title := Label {
-        x: 12px;
-        y: 0;
-        width: root.titled ? min(self.preferred-width, root.width / 2) : 0px;
-        height: root.head;
-        visible: root.titled;
-        text: Skin.upper(Words.navicust);
-        color: Skin.cursor;
-    }
-
+    property <length> head: 20px;
+    property <length> pad-y: 8px;
+    height: key.y + key.height;
     bar := ColorBar {
-        x: root.titled ? title.x + title.width + 16px : 12px;
+        x: board.x;
         y: (root.head - self.height) / 2;
         slots: root.build.color-bar;
         taken: root.build.bar-slots;
@@ -74,7 +55,7 @@ component BoardPane inherits Rectangle {
     Text {
         x: bar.x + bar.width + 12px;
         y: 0;
-        width: max(0px, root.width - self.x - 12px);
+        width: max(0px, board.x + board.width - self.x);
         height: root.head;
         text: root.build.style;
         color: Skin.text;
@@ -102,9 +83,9 @@ component BoardPane inherits Rectangle {
     }
 
     key := BoardKey {
-        x: 0;
-        y: frame.height + 12px;
-        room: root.width;
+        x: board.x;
+        y: board.y + board.height + root.pad-y + 12px;
+        room: root.width - self.x;
         ring: root.build.ring;
     }
 }
@@ -181,7 +162,7 @@ export component NavicustPage inherits Rectangle {
     property <length> pad-x: Skin.handheld ? 26px : 34px;
     property <bool> narrow: self.width < 440px;
     // (What the pane takes over and under its cells: its head, its padding, and the key on two lines.)
-    property <length> around: (Skin.handheld ? 36px + 24px : 44px + 32px) + 48px - root.gap;
+    property <length> around: 20px + 16px + 48px - root.gap;
     property <length> most: root.columns > 5 ? 50px : 64px;
     property <length> beside: min(root.most, (root.height - root.around) / root.columns - root.gap, (root.width - 24px - 240px - 2 * root.pad-x) / root.columns - root.gap);
     property <length> over: min(root.most, (root.height * 0.62 - root.around) / root.columns - root.gap);
@@ -250,7 +231,6 @@ export component NavicustSheet inherits Rectangle {
         build: root.build;
         face: root.face;
         cell: root.cell;
-        titled: false;
     }
 
     programs := PlacedPrograms {

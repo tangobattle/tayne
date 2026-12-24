@@ -19,6 +19,21 @@ export struct BuildLine {
     note: string,
     // Nothing is there, or what is does nothing.
     dim: bool,
+    // How many titles are over it in its column, its own not counted: there is a space over each but the first.
+    section: int,
+}
+
+// The space over a title.
+global Sections {
+    out property <length> gap: 14px;
+    // What the spaces in a column take.
+    public pure function all(lines: [BuildLine]) -> length {
+        return lines.length == 0 ? 0px : lines[lines.length - 1].section * self.gap;
+    }
+    // Where the right column starts under the left one: after its spaces, and one more before a title.
+    public pure function under(left: [BuildLine], right: [BuildLine]) -> length {
+        return self.all(left) + (left.length > 0 && right.length > 0 && right[0].title ? self.gap : 0px);
+    }
 }
 
 export component BuildLineRow inherits Rectangle {
@@ -57,14 +72,16 @@ export component LinesPage inherits Rectangle {
     in property <Control> nav;
     property <bool> narrow: self.width < 440px;
     property <int> most: root.narrow ? root.left.length + root.right.length : max(root.left.length, root.right.length);
-    property <length> pitch: root.narrow ? Layout.chip-row : clamp(floor(root.height / max(1, root.most) / 1px) * 1px, 19px, Layout.chip-row);
+    property <length> under: Sections.under(root.left, root.right);
+    property <length> spaces: root.narrow ? root.under + Sections.all(root.right) : max(Sections.all(root.left), Sections.all(root.right));
+    property <length> pitch: root.narrow ? Layout.chip-row : clamp(floor((root.height - root.spaces) / max(1, root.most) / 1px) * 1px, 19px, Layout.chip-row);
     page := ScrollPage {
         property <length> column: root.narrow ? self.view-width : (self.view-width - 24px) / 2;
         nav: root.nav;
-        content-height: root.most * root.pitch;
+        content-height: root.most * root.pitch + root.spaces;
         for line[i] in root.left: BuildLineRow {
             x: 0;
-            y: i * root.pitch;
+            y: i * root.pitch + line.section * Sections.gap;
             width: page.column;
             height: root.pitch;
             line: line;
@@ -72,7 +89,7 @@ export component LinesPage inherits Rectangle {
         }
         for line[i] in root.right: BuildLineRow {
             x: root.narrow ? 0px : page.column + 24px;
-            y: (root.narrow ? root.left.length + i : i) * root.pitch;
+            y: (root.narrow ? root.left.length + i : i) * root.pitch + (root.narrow ? root.under : 0px) + line.section * Sections.gap;
             width: page.column;
             height: root.pitch;
             line: line;
@@ -87,15 +104,16 @@ export component LinesSheet inherits Rectangle {
     in property <[BuildLine]> right;
     in property <string> face;
     property <length> pitch: Layout.chip-row;
-    min-height: (root.left.length + root.right.length) * root.pitch;
+    property <length> under: Sections.under(root.left, root.right);
+    min-height: (root.left.length + root.right.length) * root.pitch + root.under + Sections.all(root.right);
     max-height: self.min-height;
     for line[i] in root.left: BuildLineRow {
-        y: i * root.pitch;
+        y: i * root.pitch + line.section * Sections.gap;
         line: line;
         face: root.face;
     }
     for line[i] in root.right: BuildLineRow {
-        y: (root.left.length + i) * root.pitch;
+        y: (root.left.length + i) * root.pitch + root.under + line.section * Sections.gap;
         line: line;
         face: root.face;
     }

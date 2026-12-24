@@ -1,4 +1,4 @@
-// The NaviCust's page of a build's editor. At the left the board, framed, with its key under it: the game's board alone
+// The NaviCust's page of a build's editor. At the left the board, under its color bar and CLEAR, with its key under it: the game's board alone
 // where it has no out-of-bounds cells (a 5x5), and BN6's 7x7 with its board outlined, the ring of out-of-bounds cells
 // around it hatched and no cells at the corners. The command line is marked three ways: a line over and under its row
 // that runs over what is placed there, an arrow at each end outside the board, and a tint in its empty cells. A plus
@@ -11,7 +11,7 @@
 // turns a quarter at a time and drops with a pulse along its cells. On a phone the board has the page's width, and under
 // it PROGRAMS opens the list as a sheet from the bottom (`NavicustOverlay`); with a piece in hand it is PUT AWAY, and the
 // buttons that turn the piece and compress it come before it in its row. Held sideways the board is as large as the
-// page's height takes, with a column beside it in the frame, and the programs beside the frame.
+// page's height takes, with a column beside it, and the programs beside that.
 //
 // The app fills `NavicustView`, and supplies the page's colors, layout and words (`@app/battlenetwork.slint`) and the
 // controls it names (`@app/control.slint`).
@@ -166,7 +166,7 @@ export global NavicustView {
     in property <bool> clearable;
     // The game's data draw a board (else the list alone).
     in property <bool> board;
-    // The color bar, in the board's pane's header after its title: its slots (the colors
+    // The color bar, over the board: its slots (the colors
     // placed without a bug, as the game's rules state it), each a color placed or empty, then each color past them,
     // spilling out of its frame; `bar-slots` how many slots, `bar-room` the most boxes it can show (every color the
     // game's programs come in: the room kept for it, so nothing moves as colors are placed). Empty: the game states no
@@ -216,7 +216,7 @@ export global NavicustView {
     in property <int> most-colors;
     // The search over the list: the programs whose names hold it.
     in property <string> search;
-    // The cursor is in the list: its title is lit, the board's isn't.
+    // The cursor is in the list: its title is lit.
     in property <bool> in-list;
     // On a phone: the programs' sheet is open.
     in property <bool> sheet;
@@ -1072,18 +1072,19 @@ component TurnMark inherits Rectangle {
 }
 
 export component NavicustTab inherits Rectangle {
-    // The board's frame: its cells, the room for the command line's arrows at its sides, and its height.
+    // The board: its cells, the room for the command line's arrows at its sides, and its height. (It has no frame and no
+    // title: the tab is named for it.)
     property <length> gap: 3px;
     property <length> pad-x: Skin.handheld ? 26px : 34px;
-    property <length> pad-y: Skin.handheld ? 12px : 16px;
+    property <length> pad-y: 8px;
     property <length> board-width: Skin.upright ? self.width : Held.sideways ? root.beside-width : (NavicustView.columns == 7 ? 436px : 400px);
     property <length> cell: Skin.upright ? max(16px, min(root.across, root.down)) : Held.sideways ? root.beside-cell : max(16px, min(NavicustView.columns == 7 ? 50px : 64px, root.beside-list));
-    // (Sideways: as large as the tab's height takes under the head, and the board's frame as wide as that, the column
-    // beside the board in it.)
+    // (Sideways: as large as the tab's height takes under the head, and the board's room as wide as that, the column
+    // beside it.)
     property <length> beside-cell: max(16px, floor((root.height - root.head-height - 2 * root.pad-y - (NavicustView.columns - 1) * root.gap) / NavicustView.columns / 1px) * 1px);
     property <length> beside-width: NavicustView.columns * (root.beside-cell + root.gap) - root.gap + 2 * root.pad-x;
     property <length> column-width: Held.sideways && NavicustView.board ? 132px : 0px;
-    property <length> frame-width: root.board-width + root.column-width;
+    property <length> board-room: root.board-width + root.column-width;
     // (A phone's: as large as the tab's width takes, or where the tab is too short for that (an iPhone SE's), as large as
     // leaves the room under the board for the key, the notice's line, the effects' and the bugs' and PROGRAMS.)
     property <length> across: floor((root.board-width - 2 * root.pad-x - (NavicustView.columns - 1) * root.gap) / NavicustView.columns / 1px) * 1px;
@@ -1106,14 +1107,17 @@ export component NavicustTab inherits Rectangle {
     property <bool> strip-aside: !Skin.handheld && !NavicustView.has-effects;
     property <length> strip-x: root.strip-aside ? root.list-x : 0px;
     property <length> board-y: root.strip-aside ? root.top : root.body-y;
-    // The board's pane's header, as the folder's and the cards' panes have: NAVICUST, and CLEAR at its right end.
-    property <length> head-height: NavicustView.board ? (Skin.handheld ? 36px : 44px) : 0px;
+    // The line over the board: the color bar, and CLEAR at its right end. It is as tall as the programs' title, so that
+    // the board is level with their search. It and the key are in line with the board's cells (on an upright phone, with
+    // the page's sides).
+    property <length> head-height: NavicustView.board ? (Skin.handheld ? 28px : 20px) : 0px;
+    property <length> inset: Skin.upright ? 0px : root.pad-x;
     property <length> board-top: root.board-y + root.head-height;
     property <length> key-y: root.board-top + root.board-height + 12px;
     property <length> key-height: key.lines == 2 ? 36px : 14px;
     // The list, and the effects and bugs beside it (on a phone, a line each under the board). The board's column
     // is BN6's board's width in every game, so the columns are where they are whatever the game.
-    property <length> list-x: Skin.upright ? 0px : Held.sideways ? (NavicustView.board ? root.frame-width + 12px : 0px) : root.frame-width + 24px;
+    property <length> list-x: Skin.upright ? 0px : Held.sideways ? (NavicustView.board ? root.board-room + 12px : 0px) : root.board-room + 24px;
     property <length> list-width: Skin.upright ? self.width : Held.sideways || !NavicustView.has-effects ? self.width - root.list-x : 320px;
     property <length> lines-y: root.key-y + root.key-height + 10px + 16px + 8px;
     // (On a phone the list is a sheet: PROGRAMS, 12 under the lines, opens it.)
@@ -1136,10 +1140,8 @@ export component NavicustTab inherits Rectangle {
     property <length> words-x: root.strip-x + 16px + 2 * root.shape-width + 8px + 16px;
     // (Beside the board the strip is narrower, and its description takes two lines.)
     property <length> name-y: root.top + (root.strip-aside ? 10px : 19px);
-    // The color bar is after the title, on its line.
-    property <length> bar-x: board-title.x + board-title.preferred-width + 16px;
     // (The screenshot pass is told if the bar runs into CLEAR.)
-    property <bool> bar-over: Skin.audit && NavicustView.board && NavicustView.color-bar.length > 0 && root.bar-x + color-bar.width > clear.x + clear.pad - 12px;
+    property <bool> bar-over: Skin.audit && NavicustView.board && NavicustView.color-bar.length > 0 && root.inset + color-bar.width > clear.x + clear.pad - 12px;
 
     changed bar-over => {
         if root.bar-over {
@@ -1299,27 +1301,9 @@ export component NavicustTab inherits Rectangle {
         }
     }
 
-    // ---- The board, framed.
-    PanelBack {
-        x: 0;
-        y: root.board-y;
-        width: root.frame-width;
-        height: root.head-height + root.board-height;
-        visible: NavicustView.board;
-    }
-
-    board-title := Label {
-        x: 12px;
-        y: root.board-y;
-        width: max(0px, clear.x + clear.pad - 12px - self.x);
-        height: root.head-height;
-        visible: NavicustView.board;
-        text: Skin.upper(Words.navicust);
-        color: NavicustView.in-list ? Skin.muted : Skin.cursor;
-    }
-
+    // ---- The board, under its color bar.
     color-bar := ColorBar {
-        x: root.bar-x;
+        x: root.inset;
         y: root.board-y + (root.head-height - self.height) / 2;
         visible: NavicustView.board;
         slots: NavicustView.color-bar;
@@ -1458,10 +1442,10 @@ export component NavicustTab inherits Rectangle {
 
     // ---- The key under the board. (Sideways, in the column beside it.)
     key := BoardKey {
-        x: Held.sideways ? root.column-x : 0px;
+        x: Held.sideways ? root.column-x : root.inset;
         y: Held.sideways ? root.board-top + 12px : root.key-y;
         visible: NavicustView.board && !root.tools-over-key;
-        room: root.board-width;
+        room: root.board-width - root.inset;
         ring: NavicustView.ring;
         column: Held.sideways;
     }
@@ -1589,9 +1573,9 @@ export component NavicustTab inherits Rectangle {
     }
 
     // CLEAR: every placed program taken off the board, asked first; dim where none is. With the board, at the right end
-    // of its pane's header; where the game draws none, at the right end of the programs' title's line.
+    // of the line over it; where the game draws none, at the right end of the programs' title's line.
     clear := WordButton {
-        x: NavicustView.board || Skin.upright ? root.frame-width - 12px + self.pad - self.width : root.list-x + root.list-width + self.pad - self.width;
+        x: NavicustView.board || Skin.upright ? root.board-width - root.inset + self.pad - self.width : root.list-x + root.list-width + self.pad - self.width;
         y: NavicustView.board || Skin.upright ? root.board-y + (root.head-height - self.height) / 2 : root.list-y + 2px;
         nav: Control.clear;
         text: Skin.upper(Words.clear);

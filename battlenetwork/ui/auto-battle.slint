@@ -33,6 +33,8 @@ export struct PlaceLine {
     place: int,
     column: int,
     row: int,
+    // How many lists' titles are over its list's: there is a space over each list but the first.
+    section: int,
 }
 
 // What the page shows: the app sets these.
@@ -52,9 +54,10 @@ export global AutoBattleView {
     // A place a problem is about has its name red.
     in property <string> problems;
     out property <int> marked: (self.in-library || Nav.id == Control.places-place) ? self.place : -1;
-    // Where the place a chip just went into is (its column and row), counted: it flashes.
+    // Where the place a chip just went into is (its column, row and section), counted: it flashes.
     in property <int> landed-column;
     in property <int> landed-row;
+    in property <int> landed-section;
     in property <int> landed-seq;
     // The library.
     in property <[LibraryRow]> chips;
@@ -124,8 +127,9 @@ component PlaceView inherits Rectangle {
     }
 
     Label {
+        // (Near the places under it.)
         x: 0;
-        y: 6px;
+        y: parent.height - 6px - self.height;
         width: parent.width;
         height: 14px;
         visible: root.line.title;
@@ -309,6 +313,8 @@ export component AutoBattleTab inherits Rectangle {
     property <length> phone-lead: 24px;
     property <length> place-width: (root.pane-width - 24px - 12px - (root.columns - 1) * 12px) / root.columns;
     property <length> pitch: Layout.list-row + Layout.list-gap;
+    // The space over each list but the first.
+    property <length> section-gap: 14px;
     property <bool> has-element: AutoBattleView.detail.there && AutoBattleView.detail.element.width > 0;
 
     // ---- The strip: the chip under the cursor.
@@ -442,14 +448,14 @@ export component AutoBattleTab inherits Rectangle {
         width: root.pane-width - (Skin.upright ? 0px : 12px);
         height: root.pane-height - (Skin.upright ? root.phone-lead : 44px + 12px);
         nav: Control.places-page;
-        content-height: AutoBattleView.rows * root.pitch;
+        content-height: AutoBattleView.rows * root.pitch + AutoBattleView.lines[AutoBattleView.lines.length - 1].section * root.section-gap;
         // (A mouse's drag on a place moves its chip: the wheel scrolls.)
         mouse-pan: false;
         for line[k] in AutoBattleView.lines: PlaceView {
             // (Shifted to the place before or after it in its list: the line before or after it.)
             property <int> step: line.title ? 0 : PlaceDrag.step(line.place);
             x: line.column * (root.place-width + 12px);
-            y: line.row * root.pitch;
+            y: line.row * root.pitch + line.section * root.section-gap;
             width: line.title ? page.view-width - 12px : root.place-width;
             height: root.pitch - 2px;
             line: line;
@@ -466,7 +472,7 @@ export component AutoBattleTab inherits Rectangle {
         // (The place a chip went into.)
         Flash {
             x: AutoBattleView.landed-column * (root.place-width + 12px);
-            y: AutoBattleView.landed-row * root.pitch;
+            y: AutoBattleView.landed-row * root.pitch + AutoBattleView.landed-section * root.section-gap;
             width: root.place-width;
             height: root.pitch - 2px;
             seq: AutoBattleView.landed-seq;
