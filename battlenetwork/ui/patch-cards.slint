@@ -1,0 +1,853 @@
+// The patch cards' page of a build's editor: the folder's shape. A strip across the top lays the card under the cursor
+// (or the pointer) out, from either pane: its number, its name, its MB or its slot, why it can't go in (in the error
+// red), and its lines in two groups, a bug's purple. Under it, framed, what the build holds: its cards in their order (a
+// game with slots: each slot by its name, with its card or Empty), each a row as the folder's entries are; their count
+// and MB in the header. Beside it the library, an open list, with a search and a sort; and at the right what the cards
+// add up to, EFFECTS over BUGS, as the NaviCust's.
+//
+// On a phone there is no strip: the cards under their counts, what they add up to a line each under them, and the
+// library a sheet from the bottom (`PatchCardsOverlay`), with what a card's keys do as buttons. Held sideways: the
+// cards, framed, at the left, what they add up to at the frame's foot, and the library beside them.
+//
+// The app fills `PatchCardsView`, and supplies the page's colors, sizes and words (`@app/battlenetwork.slint`) and the
+// controls it names (`@app/control.slint`).
+
+import { Colors, Layout, Words } from "@app/battlenetwork.slint";
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Button, ButtonKind, WordButton } from "@tayne/controls.slint";
+import { DropGap, RemoveTarget } from "@tayne/dragged.slint";
+import { Flash, Shake, Tween } from "@tayne/motion.slint";
+import { Drag, Nav } from "@tayne/nav.slint";
+import { PanelBack } from "@tayne/panels.slint";
+import { ListView, RowTouch } from "@tayne/scroll.slint";
+import { Label, ProblemNote, Refusal } from "@tayne/text.slint";
+import { EffectLine, EffectRow } from "navicust.slint";
+import { CountBox, Held, LibraryHead, LibraryRowLook, VersionMark, VersionTag } from "parts.slint";
+
+// One line a card writes, a bug's purple.
+export struct PatchCardLine {
+    text: string,
+    bug: bool,
+}
+
+// A card, as a row shows it: its number and name, its MB (none in a game without), the slot it belongs in (a game
+// with slots); in the library, a note (it is in, or why it can't go in: `refused` greys the row, `bad` puts the note
+// in the error red); in the build's, `bad` puts its name in the error red where a problem is about it
+//. `there` off: a slot or a place with no card.
+export struct PatchCardRow {
+    there: bool,
+    number: string,
+    name: string,
+    megabytes: string,
+    slot: string,
+    note: string,
+    refused: bool,
+    bad: bool,
+    // It is in, and does nothing (`switches`).
+    off: bool,
+    // The version its variant is (Bass-Cross MegaMan's), or the card is one's own, marked after its name.
+    version: VersionTag,
+}
+
+// The card under the cursor, for the strip: its number, name and facts (its MB, its slot), why it can't go in
+// (`problem`, a refusal) or what the game's rules have against it (`fault`), and its lines in its two groups under
+// their titles.
+export struct PatchCardDetail {
+    there: bool,
+    number: string,
+    name: string,
+    facts: string,
+    problem: string,
+    fault: string,
+    first-title: string,
+    first: [PatchCardLine],
+    second-title: string,
+    second: [PatchCardLine],
+}
+
+// What the build's cards hold: how many cards, their MB against the most (`budget`: the game's cards cost MB; `limit`
+// -1: none, the build's ruleset lifts it); in a game with slots (`slotted`), how many of its slots hold a card.
+export struct PatchCardCounts {
+    cards: int,
+    megabytes: int,
+    limit: int,
+    budget: bool,
+    slotted: bool,
+    filled: int,
+    slots: int,
+}
+
+// What the page shows: the app sets these.
+export global PatchCardsView {
+    // The strip.
+    in property <PatchCardDetail> detail;
+    // The build's cards (in a game with slots, its slots), the one the cursor was last on (the one a card from the
+    // library goes in), and what they hold. That one has the chosen row's mark while the focus is on it or in the
+    // library, the cursor shown or not (after a click the cursor is hidden, and the focus stays on the card
+    // clicked: the mark is what shows it); -1, none marked.
+    in property <[PatchCardRow]> installed;
+    in property <int> slot;
+    out property <int> marked: (self.in-library || Nav.id == Control.card) ? self.slot : -1;
+    in property <PatchCardCounts> counts;
+    // A card that is in can be switched off, and stays in: each has a box for it, which tells the app
+    // (`Nav.choose(Control.card, row, 1)`).
+    in property <bool> switches;
+    // What the game's rules have against the cards (one of them, or all: "90 MB, the most is 80"), the first and "+n
+    // more": said in a phone's header, after the counts. A card a problem is about has its name red.
+    in property <string> problems;
+    // What the cards add up to, as the NaviCust's panels say it (`EffectRow`): the numbers they change and what they
+    // give, and their bugs, each under its title; on a phone a line each.
+    in property <[EffectLine]> effects;
+    in property <[EffectLine]> bugs;
+    in property <[string]> effect-items;
+    in property <[string]> bug-items;
+    // The installed row a card just went into, counted: it flashes.
+    in property <int> landed;
+    in property <int> landed-seq;
+    // The library: its rows as sorted and searched, the sort (its place in the app's, `Words.patch-card-sorts` or, in a game with slots, `patch-card-slot-sorts`) and its direction.
+    in property <[PatchCardRow]> rows;
+    in property <string> search;
+    in property <int> sort;
+    in property <bool> descending;
+    // The row that was refused, counted: it shakes.
+    in property <int> refused: -1;
+    in property <int> refused-seq;
+    // The cursor is in the library: its title is lit, the cards' isn't.
+    in property <bool> in-library;
+    // The cursor is on a card of the library that is in: Confirm (and Del) take it out again.
+    in property <bool> on-installed;
+    // On a phone: the library's sheet is open.
+    in property <bool> sheet;
+
+}
+
+// A slot's name in a box (EXE4's 0A to 0F).
+component SlotName inherits Rectangle {
+    in property <string> text;
+    width: 34px;
+    height: 18px;
+    border-width: 1px;
+    border-color: Skin.line;
+    Text {
+        text: root.text;
+        color: Skin.muted;
+        font-family: Skin.mono;
+        font-size: 11px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Where card `i` would be while one is dragged: at the place it shifts to (the dragged one where it would land). A
+// library's card dragged in (`filling`) goes in at `to`, those from there on shifting down to leave it a gap; in a
+// game with slots (`Drag.swap`), into its own slot, in place of what it holds, none shifting.
+global CardDrag {
+    out property <bool> on: Drag.on && Drag.list == Control.card;
+    out property <bool> filling: Drag.on && Drag.list == Control.lib-rows;
+    out property <int> to: self.on || self.filling ? Drag.to : -1;
+    public pure function shown(i: int) -> int {
+        return self.to < 0 ? i : self.filling ? (!Drag.swap && i >= self.to ? i + 1 : i) : i == Drag.from ? self.to : (Drag.from < i && i <= self.to) ? i - 1 : (self.to <= i && i < Drag.from) ? i + 1 : i;
+    }
+}
+
+// One of the build's cards (or slots), a row as the folder's entries are: its slot's name, its number, its name with
+// its version's mark, and its MB; Empty where it holds none. The pointer over it shows it in the strip. A drag takes its card to another place in the list, or onto the library (in a game with slots, the
+// library alone: a card's slot is its own) (`dy`: where it is shifted to while another is dragged; the one dragged
+// is drawn under the pointer, `gone` here). `lifted`: it is that one, drawn under the pointer.
+component InstalledRowView inherits Rectangle {
+    in property <PatchCardRow> card;
+    in property <int> nav-index;
+    in property <bool> chosen;
+    in property <bool> slotted;
+    in property <length> dy;
+    in property <bool> gone;
+    in property <bool> lifted;
+    // (Lifted over the library: let go, it is taken out. Its line is in the error color.)
+    in property <bool> removing;
+    property <length> lead: root.slotted ? 8px + 34px + 8px : 8px;
+    property <bool> switched: PatchCardsView.switches && root.card.there && !root.lifted;
+    property <length> end: PatchCardsView.switches ? 24px : 56px;
+    // (The name's room, its MB after it. The version's mark follows the name: a square of its color where the two
+    // don't fit.)
+    property <length> name-room: max(0px, root.width - root.lead - 30px - 8px - 8px - root.end - 8px);
+    // (Lifted: raised, a little larger, with a shadow and a line in the cursor's color.)
+    Rectangle {
+        visible: root.lifted;
+        transform-scale: 1.03;
+        background: Skin.raised;
+        border-width: 1px;
+        border-color: root.removing ? Skin.bad : Skin.cursor;
+        animate border-color {
+            duration: Skin.quick;
+            easing: ease-out;
+        }
+        drop-shadow-blur: 10px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000090;
+    }
+
+    Rectangle {
+        x: 0;
+        y: root.dy;
+        opacity: root.gone ? 0 : 1;
+        animate y {
+            duration: CardDrag.on || CardDrag.filling ? Skin.quick : 0ms;
+            easing: ease-out;
+        }
+
+        Rectangle {
+            background: root.chosen ? @linear-gradient(90deg, Skin.tint 0%, Skin.clear 85%) : touch.has-hover ? @linear-gradient(90deg, Skin.tint-hover 0%, Skin.clear 85%) : transparent;
+        }
+
+        Rectangle {
+            x: 0;
+            width: 2px;
+            background: root.chosen ? Skin.cursor : transparent;
+        }
+
+        SlotName {
+            x: 8px;
+            y: (parent.height - self.height) / 2;
+            visible: root.slotted;
+            text: root.card.slot;
+
+            Rectangle { }  // (Copied in.)
+        }
+
+        Text {
+            x: root.lead;
+            width: 30px;
+            text: root.card.number;
+            color: Skin.dim;
+            font-family: Skin.mono;
+            font-size: 11px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+
+        name := Text {
+            x: root.lead + 30px + 8px;
+            width: max(0px, root.name-room - (version.width > 0 ? version.width + 6px : 0px));
+            text: root.card.there ? root.card.name : Words.empty;
+            color: !root.card.there || (root.card.off && !root.card.bad) ? Skin.dim : root.card.bad ? Skin.bad : Skin.text;
+            font-family: Skin.body;
+            font-size: Layout.row-name-size;
+            font-weight: root.card.there ? Layout.row-name-weight : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        version := VersionMark {
+            x: name.x + min(name.width, name.preferred-width) + 6px;
+            y: name.y + (name.height - self.height) / 2;
+            tag: root.card.version;
+            short: name.preferred-width + 6px + self.natural-width > root.name-room;
+        }
+
+        Text {
+            x: parent.width - 8px - 56px;
+            width: 56px;
+            text: root.card.megabytes;
+            color: Skin.muted;
+            font-family: Skin.mono;
+            font-size: 12px;
+            font-weight: 500;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := RowTouch {
+        nav: Control.card;
+        nav-index: root.nav-index;
+        drag: !root.card.there || root.nav-index < 0 ? Control.none : Control.card;
+        removable: root.nav-index >= 0;
+        describes: root.nav-index >= 0;
+    }
+
+    // Its box, over the row's touch.
+    if root.switched: TouchArea {
+        x: parent.width - 8px - root.end;
+        width: root.end + 8px;
+        mouse-cursor: pointer;
+        clicked => {
+            Nav.choose(Control.card, root.nav-index >= 0 ? root.nav-index : PatchCardsView.slot, 1);
+        }
+        Rectangle {
+            x: parent.width - 8px - self.width;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            background: Skin.inset;
+            border-width: 1px;
+            border-color: parent.has-hover ? Skin.cursor : Skin.line;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                background: root.card.off ? transparent : Skin.cursor;
+            }
+        }
+    }
+}
+
+// A card of the library: its number, its name with its version's mark, a note (it is in; or why it can't go in, in the
+// error red, the row greyed), its MB or the slot it belongs in, as a library's row looks (`LibraryRowLook`, the Party
+// tab's programs' too). `dx` shakes it. The pointer over it shows it in the strip.
+component CardLibraryRowView inherits Rectangle {
+    in property <PatchCardRow> card;
+    in property <int> nav-index;
+    in property <length> dx;
+    LibraryRowLook {
+        lead-width: 30px;
+        name: root.card.name;
+        version: root.card.version;
+        refused: root.card.refused;
+        note: root.card.note;
+        bad: root.card.bad;
+        end: PatchCardsView.counts.slotted ? root.card.slot : root.card.megabytes;
+        end-width: Skin.handheld ? 0px : (PatchCardsView.counts.slotted ? 40px : 52px);
+        end-weight: PatchCardsView.counts.slotted ? 700 : 500;
+        dx: root.dx;
+        nav: Control.lib-rows;
+        nav-index: root.nav-index;
+        removable: true;
+        // (Dragged into the build's cards beside it, on a desktop: a phone's library is a sheet over them.)
+        drag: Skin.upright ? Control.none : Control.lib-rows;
+        Text {
+            x: 0;
+            width: parent.width;
+            text: root.card.number;
+            color: Skin.dim;
+            font-family: Skin.mono;
+            font-size: 11px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// The library: its title, the search field, the sort and its direction, and under them its rows. (A phone's sheet
+// has no room for the two titles.)
+component CardsLibraryPane inherits Rectangle {
+    // In a column of three (a desktop's): its title over it, lit while the focus is in it, and its head bare.
+    in property <bool> titled;
+    property <length> head-y: root.titled ? 28px : 0px;
+    shake := Shake {
+        seq: PatchCardsView.refused-seq;
+    }
+
+    Label {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 20px;
+        visible: root.titled;
+        text: Skin.upper(Words.library);
+        color: PatchCardsView.in-library ? Skin.cursor : Skin.muted;
+    }
+
+    LibraryHead {
+        x: 0;
+        y: root.head-y;
+        width: parent.width;
+        compact: root.titled;
+        in-library: PatchCardsView.in-library;
+        search: PatchCardsView.search;
+        placeholder: Words.search-patch-cards;
+        sort: (PatchCardsView.counts.slotted ? Words.patch-card-slot-sorts : Words.patch-card-sorts)[PatchCardsView.sort];
+        descending: PatchCardsView.descending;
+    }
+
+    list := ListView {
+        x: Skin.upright ? 0px : 4px;
+        y: root.head-y + 52px;
+        width: parent.width - self.x;
+        height: parent.height - self.y;
+        nav: Control.lib-rows;
+        count: PatchCardsView.rows.length;
+        row-height: Layout.list-row;
+        chosen: self.focused-row;
+        // (A mouse's drag on a row takes its card into the build's: the wheel scrolls.)
+        mouse-pan: Skin.upright;
+        for slot in list.shown: CardLibraryRowView {
+            property <int> at: list.first + slot;
+            y: self.at * list.pitch;
+            width: list.row-width;
+            height: list.row-height;
+            card: PatchCardsView.rows[self.at];
+            nav-index: self.at;
+            dx: self.at == PatchCardsView.refused ? shake.dx : 0px;
+
+            Rectangle { }  // (Copied in.)
+        }
+    }
+}
+
+// A group of the strip: its title, then its lines, one a row (as many as there is room for).
+component GroupColumn inherits Rectangle {
+    in property <string> title;
+    in property <[PatchCardLine]> lines;
+    Label {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 14px;
+        text: Skin.upper(root.title);
+    }
+
+    Text {
+        x: 0;
+        y: 20px;
+        width: parent.width;
+        height: 17px;
+        visible: root.title != "" && root.lines.length == 0;
+        text: Words.none;
+        color: Skin.dim;
+        font-family: Skin.body;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+
+    for line[i] in root.lines: Text {
+        x: 0;
+        y: 20px + i * 17px;
+        width: parent.width;
+        height: 17px;
+        text: line.text;
+        color: line.bug ? Colors.bug : Skin.text;
+        font-family: Skin.body;
+        font-size: 13px;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component PatchCardsTab inherits Rectangle {
+    // (As the folder's: the strip, the two panes and their gaps are the page's whole height.)
+    property <length> top: -4px;
+    // (Too narrow for the panels at the right as they are: the three share it.)
+    property <bool> narrow: root.width < 1100px;
+    property <length> pane-y: Held.sideways ? 0px : root.top + 104px + 12px;
+    // Three columns, as the NaviCust's: the build's cards, the library, and what the cards add up to (EFFECTS over
+    // BUGS). (Sideways two: the cards, with what they add up to at the frame's foot, and the library.)
+    property <length> pane-width: Held.sideways ? (root.width - 12px) / 2 + (root.width < 700px ? 0px : 24px) : root.narrow ? (root.width - 48px) * 0.36 : 500px;
+    // (Down to 18 over the tab's foot, as the folder's: 482 at the reference window. Sideways, to the foot.)
+    property <length> pane-height: root.height - root.pane-y - (Held.sideways ? 0px : 18px);
+    property <length> library-x: root.pane-width + (Held.sideways ? 12px : 24px);
+    property <length> library-width: Held.sideways ? root.width - root.library-x : root.narrow ? (root.width - 48px) * 0.38 : 384px;
+    property <length> side-x: root.library-x + root.library-width + 24px;
+    property <length> side-width: self.width - root.side-x;
+    property <length> effects-height: (root.pane-height - 12px) / 2;
+    // A phone: the counts' box over the cards, and what they add up to under them, a line each.
+    property <length> counts-height: 44px;
+    property <length> lines-height: Skin.handheld ? 2 * 22px + 8px : 0px;
+    // (The strip's right of the card's name: its two groups, and the place at the top right every tab's strip keeps for
+    // a refusal or a problem, a third as wide as each, which the groups' lines end before, so neither runs into the
+    // other whatever the language or the window's width.)
+    property <length> group-width: (root.width - 256px - 16px - 2 * 24px) / 3;
+
+    // ---- The strip: the card under the cursor.
+    PanelBack {
+        x: 0;
+        y: root.top;
+        height: Skin.handheld ? 0px : 104px;
+        visible: !Skin.handheld;
+    }
+
+    Text {
+        x: 16px;
+        y: root.top + 12px;
+        width: 200px;
+        height: 14px;
+        visible: !Skin.handheld;
+        text: PatchCardsView.detail.number == "" ? "" : Words.numbered(PatchCardsView.detail.number);
+        color: Skin.dim;
+        font-family: Skin.mono;
+        font-size: 11px;
+        font-weight: 500;
+        vertical-alignment: center;
+    }
+
+    Text {
+        x: 16px;
+        y: root.top + 28px;
+        width: 224px;
+        height: 22px;
+        visible: !Skin.handheld;
+        text: PatchCardsView.detail.there ? PatchCardsView.detail.name : "";
+        color: Skin.text;
+        font-family: Skin.body;
+        font-size: 16px;
+        font-weight: 700;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Text {
+        x: 16px;
+        y: root.top + 54px;
+        width: 224px;
+        height: 16px;
+        visible: !Skin.handheld;
+        text: PatchCardsView.detail.facts;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+
+    GroupColumn {
+        x: 256px;
+        y: root.top + 12px;
+        width: root.group-width;
+        height: 84px;
+        visible: !Skin.handheld && PatchCardsView.detail.there;
+        title: Skin.handheld ? "" : PatchCardsView.detail.first-title;
+        lines: PatchCardsView.detail.first;
+    }
+
+    GroupColumn {
+        x: 256px + root.group-width + 24px;
+        y: root.top + 12px;
+        width: root.group-width;
+        height: 84px;
+        visible: !Skin.handheld && PatchCardsView.detail.there;
+        title: Skin.handheld ? "" : PatchCardsView.detail.second-title;
+        lines: PatchCardsView.detail.second;
+    }
+
+    // (Why the card under the cursor can't go in, or why it wasn't put in: the strip's refusal, at its top right as
+    // every tab's strip has it; else what the rules have against it.)
+    Refusal {
+        x: 256px + 2 * (root.group-width + 24px);
+        y: root.top + 19px;
+        width: root.group-width;
+        visible: !Skin.handheld;
+        text: PatchCardsView.detail.problem;
+        problem: PatchCardsView.detail.fault;
+
+        Rectangle { }  // (Copied in.)
+    }
+
+    // ---- The build's cards, framed: the title and the counts, the cards, what they add up to.
+    PanelBack {
+        x: 0;
+        y: Skin.upright ? 0px : root.pane-y;
+        width: Skin.upright ? parent.width : root.pane-width;
+        height: Skin.upright ? root.counts-height : root.pane-height;
+        accent: !Skin.upright;
+        fill: Skin.upright ? Skin.inset : Skin.panel;
+    }
+
+    cards-title := Label {
+        x: 12px;
+        y: root.pane-y;
+        width: max(0px, counts.x - 12px - self.x);
+        height: 44px;
+        // (Its tab says it as well, where the counts leave it no room.)
+        visible: !Skin.upright && (!Held.sideways || self.preferred-width <= self.width);
+        text: Skin.upper(Words.patch-cards);
+        color: PatchCardsView.in-library ? Skin.muted : Skin.cursor;
+    }
+
+    // CLEAR: every
+    // card taken out (in a game with slots, every slot emptied), asked first; dim where the build has none. At the
+    // header's right end, after the counts; on a phone at the counts' box's.
+    clear := WordButton {
+        x: (Skin.upright ? parent.width : root.pane-width) - 12px + self.pad - self.width;
+        y: counts.y;
+        nav: Control.clear;
+        text: Skin.upper(Words.clear);
+        enabled: PatchCardsView.counts.slotted ? PatchCardsView.counts.filled > 0 : PatchCardsView.counts.cards > 0;
+    }
+
+    // (What is wrong with the cards: on a phone's header, after the counts, before CLEAR; sideways after the title,
+    // before the counts, as there is no strip.)
+    ProblemNote {
+        x: Held.sideways ? cards-title.x + (cards-title.visible ? cards-title.preferred-width + 12px : 0px) : counts.x + counts.width + 16px;
+        y: counts.y;
+        width: max(0px, (Held.sideways ? counts.x : clear.x + clear.pad) - 12px - self.x);
+        visible: Skin.handheld;
+        text: PatchCardsView.problems;
+    }
+
+    counts := HorizontalLayout {
+        x: Skin.upright ? 12px : clear.x + clear.pad - 12px - self.width;
+        y: Skin.upright ? 14px : root.pane-y + 14px;
+        width: self.preferred-width;
+        height: 16px;
+        spacing: 12px;
+        CountBox {
+            visible: !PatchCardsView.counts.slotted;
+            label: Words.cards;
+            value: PatchCardsView.counts.cards;
+            value-width: 22px;
+        }
+
+        CountBox {
+            visible: PatchCardsView.counts.budget;
+            label: Words.megabytes;
+            value: PatchCardsView.counts.megabytes;
+            suffix: "/" + (PatchCardsView.counts.limit < 0 ? "∞" : "\{PatchCardsView.counts.limit}");
+            value-width: 46px;
+            over: PatchCardsView.counts.limit >= 0 && PatchCardsView.counts.megabytes > PatchCardsView.counts.limit;
+        }
+
+        CountBox {
+            visible: PatchCardsView.counts.slotted;
+            label: Words.slots;
+            value: PatchCardsView.counts.filled;
+            suffix: "/\{PatchCardsView.counts.slots}";
+            value-width: 32px;
+        }
+    }
+
+    cards := ListView {
+        x: Skin.upright ? 0px : 4px;
+        y: Skin.upright ? root.counts-height + 12px : root.pane-y + 44px;
+        width: (Skin.upright ? parent.width : root.pane-width - 4px) - (Skin.upright ? 0px : 4px);
+        height: Skin.upright ? parent.height - self.y - root.lines-height : root.pane-height - 44px - root.lines-height;
+        nav: Control.card;
+        count: PatchCardsView.installed.length;
+        row-height: Layout.list-row;
+        // (A mouse's drag on a card moves it: the wheel scrolls.)
+        mouse-pan: false;
+        for at in cards.shown: InstalledRowView {
+            property <int> index: cards.first + at;
+            y: self.index * cards.pitch;
+            width: cards.row-width;
+            height: cards.row-height;
+            card: PatchCardsView.installed[self.index];
+            nav-index: self.index;
+            slotted: PatchCardsView.counts.slotted;
+            chosen: self.index == PatchCardsView.marked;
+            dy: (CardDrag.shown(self.index) - self.index) * cards.pitch;
+            gone: CardDrag.on && self.index == Drag.from;
+        }
+    }
+
+    // (The row a card went into, and where a card dragged would land, over the list where it is scrolled to.)
+    Rectangle {
+        x: cards.x;
+        y: cards.y;
+        width: cards.row-width;
+        height: cards.height;
+        clip: true;
+        DropGap {
+            x: 0;
+            y: max(0, CardDrag.to) * cards.pitch - cards.scroll;
+            width: parent.width;
+            height: cards.row-height;
+            visible: CardDrag.to >= 0;
+
+            Rectangle { }  // (Copied in.)
+        }
+
+        Flash {
+            y: PatchCardsView.landed * cards.pitch - cards.scroll;
+            height: cards.row-height;
+            seq: PatchCardsView.landed-seq;
+
+            Rectangle { }  // (Copied in.)
+        }
+    }
+
+    // ---- What the cards add up to: two panels at the right, or on a phone a line each under the cards (sideways at
+    // the cards' frame's foot).
+    if !Skin.handheld: Rectangle {
+        PanelBack {
+            x: root.side-x;
+            y: root.pane-y;
+            width: root.side-width;
+            height: root.effects-height;
+            accent: false;
+        }
+
+        for line[i] in PatchCardsView.effects: EffectRow {
+            x: root.side-x + 16px;
+            y: root.pane-y + 10px + i * 20px;
+            width: root.side-width - 32px;
+            line: line;
+        }
+
+        PanelBack {
+            x: root.side-x;
+            y: root.pane-y + root.effects-height + 12px;
+            width: root.side-width;
+            height: root.effects-height;
+            accent: false;
+        }
+
+        for line[i] in PatchCardsView.bugs: EffectRow {
+            x: root.side-x + 16px;
+            y: root.pane-y + root.effects-height + 12px + 10px + i * 20px;
+            width: root.side-width - 32px;
+            line: line;
+        }
+    }
+
+    if Skin.handheld: Rectangle {
+        for line[i] in [{ title: Words.effects, text: Words.join(PatchCardsView.effect-items), bug: false }, { title: Words.bugs, text: Words.join(PatchCardsView.bug-items), bug: true }]: Rectangle {
+            x: Held.sideways ? 12px : 0px;
+            y: (Held.sideways ? root.pane-y + root.pane-height : root.height) - root.lines-height + (Held.sideways ? 2px : 8px) + i * 22px;
+            width: Held.sideways ? root.pane-width - 24px : root.width;
+            height: 16px;
+            Text {
+                x: 0;
+                width: 96px;
+                text: line.title;
+                color: Skin.muted;
+                font-family: Skin.body;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            Text {
+                x: 104px;
+                width: parent.width - self.x;
+                text: line.text == "" ? Words.none : line.text;
+                color: line.text == "" ? Skin.dim : line.bug ? Colors.bug : Skin.text;
+                font-family: Skin.body;
+                font-size: 13px;
+                font-weight: line.text == "" ? 400 : 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    // ---- The library, open; a card dragged over it is taken out, let go there.
+    if !Skin.upright: Rectangle {
+        library := CardsLibraryPane {
+            x: root.library-x;
+            y: root.pane-y;
+            width: root.library-width;
+            height: root.pane-height;
+            titled: !Held.sideways;
+        }
+
+        RemoveTarget {
+            x: library.x - 8px;
+            y: library.y - 8px;
+            width: library.width + 8px;
+            height: library.height + 16px;
+            shown: CardDrag.on && Drag.removing;
+            text: Skin.upper(Words.drop-to-remove);
+
+            Rectangle { }  // (Copied in.)
+        }
+    }
+
+    // (The card being dragged, under the pointer, over everything; or a ghost of the library's card, in the shape of
+    // the build's, faint until it is over the list. A library's row is wider: its ghost is held no farther in than its
+    // middle.)
+    InstalledRowView {
+        x: Drag.x - root.absolute-position.x - (CardDrag.filling ? min(Drag.grab-x, self.width / 2) : Drag.grab-x);
+        y: Drag.y - root.absolute-position.y - Drag.grab-y;
+        width: cards.row-width;
+        height: cards.row-height;
+        visible: CardDrag.on || CardDrag.filling;
+        card: CardDrag.filling ? PatchCardsView.rows[max(0, Drag.from)] : PatchCardsView.installed[max(0, Drag.from)];
+        nav-index: -1;
+        slotted: PatchCardsView.counts.slotted;
+        lifted: true;
+        chosen: !Drag.removing;
+        removing: Drag.removing;
+        opacity: Drag.removing ? 0.6 : CardDrag.filling && CardDrag.to < 0 ? 0.7 : 1;
+        animate opacity {
+            duration: Skin.quick;
+            easing: ease-out;
+        }
+    }
+}
+
+// What the Patch cards tab opens over the window: on a phone, the library as a sheet from the bottom, for the card
+// tapped. Over the library's rows, what a card's keys do on a desktop: taking it out, moving it up or down. Its
+// controls' names begin with `lib.`: while it is open the keys reach nothing else.
+export component PatchCardsOverlay inherits Rectangle {
+    property <length> sheet-height: min(self.height - 72px, 660px);
+    property <bool> slotted: PatchCardsView.counts.slotted;
+    property <bool> there: PatchCardsView.installed[PatchCardsView.slot].there;
+    arrive := Tween { }
+
+    Rectangle {
+        background: Skin.shade;
+        opacity: arrive.t;
+        TouchArea {
+            clicked => {
+                Nav.activate(Control.lib-close, 0);
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: parent.height - root.sheet-height + (1 - arrive.t) * 24px;
+        height: root.sheet-height;
+        opacity: arrive.t;
+        background: Skin.panel;
+        TouchArea { }
+
+        Rectangle {
+            y: 0;
+            height: 1px;
+            background: Skin.line;
+        }
+
+        // The card being changed, and what its keys do.
+        InstalledRowView {
+            x: 8px;
+            y: 8px;
+            width: parent.width - 16px;
+            height: Layout.list-row;
+            card: PatchCardsView.installed[PatchCardsView.slot];
+            nav-index: -1;
+            slotted: root.slotted;
+        }
+
+        // (Moving it up or down, a list's alone, over taking it out.)
+        Button {
+            x: 16px;
+            y: 56px;
+            width: (parent.width - 44px) / 2;
+            visible: !root.slotted;
+            enabled: !root.slotted && root.there;
+            nav: root.slotted ? Control.none : Control.lib-up;
+            text: Skin.upper(Words.move-up);
+        }
+
+        Button {
+            x: 16px + (parent.width - 44px) / 2 + 12px;
+            y: 56px;
+            width: (parent.width - 44px) / 2;
+            visible: !root.slotted;
+            enabled: !root.slotted && root.there;
+            nav: root.slotted ? Control.none : Control.lib-down;
+            text: Skin.upper(Words.move-down);
+        }
+
+        Button {
+            x: 16px;
+            y: root.slotted ? 56px : 104px;
+            width: parent.width - 32px;
+            enabled: root.there;
+            nav: Control.lib-remove;
+            text: root.slotted ? Skin.upper(Words.empty-slot) : Skin.upper(Words.remove);
+            kind: ButtonKind.ghost;
+            danger: true;
+        }
+
+        CardsLibraryPane {
+            x: 16px;
+            y: (root.slotted ? 56px : 104px) + 40px + 12px;
+            width: parent.width - 32px;
+            height: parent.height - self.y - 8px;
+        }
+    }
+}
