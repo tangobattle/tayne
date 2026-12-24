@@ -14,6 +14,7 @@ The UI layer [Tango](https://github.com/tangobattle/tango) and Nettai share, for
   - `shapes`, `motion`: what the rest is drawn and animated with; `audit`: the check that no text is cut.
 - `src/files.rs`, `src/clipboard.rs`: with the feature `files`, the player's files (chosen, dropped, saved, or written as they are made) and the clipboard, by a desktop's dialogs, a phone's pickers or a browser's.
 - `android/`: the Kotlin those need in an Android app.
+- `battlenetwork/`: `tayne-battlenetwork`, the pages of a Battle Network build's editor that both apps have.
 - `build/`: `tayne-build`, which tells an app's build script where the markup is.
 
 ## Using it
@@ -47,6 +48,18 @@ tayne::app! {
     }
 }
 ```
+
+## The pages of a Battle Network build
+
+`tayne-battlenetwork` has the NaviCust's page: its markup (`@tayne-battlenetwork/navicust.slint`), and in Rust the shapes of the programs, where they end on the board, and what the pointer does there. The app fills the global `NavicustView`, answers the page's controls, and applies the edits: what a build holds and what its game's rules say are the app's.
+
+An app with the page supplies one more file, `battlenetwork.slint`:
+
+- `Colors`: the page's colors that `Skin` doesn't have.
+- `Layout`: the sizes that `Skin` doesn't have.
+- `Words`: every word the page shows, in the app's language. One left out fails the build.
+
+Its `Control` has the page's controls: `cell`, `clear`, `color`, `compress`, `drag`, `open-programs`, `programs`, `programs-close`, `programs-search`, `remove`, `turn` and `turn-back`. An app that can't say what a NaviCust does sets `has-effects` to false, and the page leaves those panels out.
 
 ## A setting that is taken
 

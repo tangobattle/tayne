@@ -1,0 +1,9 @@
+[package]
+name = "tayne-battlenetwork"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+description = "What Tango and Nettai show of a Battle Network build alike: its editor's pages, on tayne"
+
+[dependencies]
+tayne = { path = ".." }

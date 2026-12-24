@@ -2691,6 +2691,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tayne-battlenetwork"
+version = "0.1.0"
+dependencies = [
+ "tayne",
+]
+
+[[package]]
 name = "tayne-build"
 version = "0.1.0"
 
