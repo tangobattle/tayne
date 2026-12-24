@@ -251,7 +251,8 @@ fn a_point_is_on_a_row_of_a_scrolled_list() {
     assert_eq!(r.row_under(C::Builds, (150.0, 900.0)), Some(3));
     assert_eq!(r.row_under(C::Builds, (400.0, 120.0)), None);
     assert_eq!(r.row_under(C::Edit, (410.0, 10.0)), Some(0));
-    assert_eq!(r.row_under(C::Edit, (460.0, 10.0)), None);
+    assert_eq!(r.row_under(C::Edit, (460.0, 10.0)), Some(0), "near it");
+    assert_eq!(r.row_under(C::Edit, (480.0, 10.0)), None);
     assert!(r.over(C::Builds, (90.0, 195.0)));
     assert!(!r.over(C::Builds, (60.0, 120.0)));
 }

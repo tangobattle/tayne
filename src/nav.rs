@@ -382,12 +382,19 @@ impl<A: App> Registry<A> {
     }
 
     /// The row of list `id` at a point, which may be past its last; over or under the list, the one at that edge of
-    /// its view. Or the control of that kind the point is on.
+    /// its view. Or the control of that kind the point is on, or between two of them the one it is nearest.
     pub fn row_under(&self, id: A::Control, (x, y): (f32, f32)) -> Option<usize> {
         let Some(l) = self.lists.get(&id) else {
-            let on = |r: Rect| (r.x..r.right()).contains(&x) && (r.y..r.bottom()).contains(&y);
-            let (key, _) = self.items.iter().find(|(k, i)| k.id == id && on(i.rect))?;
-            return usize::try_from(key.index).ok();
+            let off = |r: Rect| (r.x - x).max(x - r.right()).max(r.y - y).max(y - r.bottom()).max(0.0);
+            let shown = self
+                .items
+                .iter()
+                .filter(|(k, i)| k.id == id && i.rect.w > 0.0 && i.rect.h > 0.0);
+            let near = shown
+                .map(|(k, i)| (k.index, off(i.rect)))
+                .filter(|(_, off)| *off <= NEAR);
+            let (index, _) = near.min_by(|a, b| a.1.total_cmp(&b.1))?;
+            return usize::try_from(index).ok();
         };
         if !(l.view.x - NEAR..=l.view.right() + NEAR).contains(&x) {
             return None;

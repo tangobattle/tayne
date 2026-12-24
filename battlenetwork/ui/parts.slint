@@ -1,0 +1,471 @@
+// What the pages have in common: a phone held sideways, a version's mark, a chip's row and its class, a count against
+// its limit, and a library's head and rows.
+//
+// (A use marked "Copied in" has a child that draws nothing: with one, Slint puts the component into its use, which for a
+// small component makes less code than one shared by its uses.)
+
+import { Colors, Layout, Words } from "@app/battlenetwork.slint";
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Select } from "@tayne/controls.slint";
+import { Lifted } from "@tayne/dragged.slint";
+import { Field, Reach } from "@tayne/field.slint";
+import { Count } from "@tayne/motion.slint";
+import { Focusable } from "@tayne/nav.slint";
+import { RowTouch } from "@tayne/scroll.slint";
+import { Cut } from "@tayne/shapes.slint";
+import { Label } from "@tayne/text.slint";
+
+// A phone held sideways: its sizes, in two columns.
+export global Held {
+    out property <bool> sideways: Skin.handheld && !Skin.upright;
+}
+
+// A version's tag: the version's name as the game's strings have it, in capitals, in the version's own color
+// (the game's builds data's groups state both: `crate::builds::Kit::version_tags`). No text: no tag.
+export struct VersionTag {
+    text: string,
+    tone: color,
+}
+
+// The mark of a thing that is one version's own, in a row of the build editor: its version's tag, small (16 tall), the name framed in its
+// color; `short`, where the row has no room for the name, a square of the color alone. No text: no mark, and no
+// room taken. `natural-width` is what the name takes.
+export component VersionMark inherits Rectangle {
+    in property <VersionTag> tag;
+    in property <bool> short;
+    out property <length> natural-width: label.preferred-width + 10px;
+    width: root.tag.text == "" ? 0px : root.short ? 8px : root.natural-width;
+    height: root.short ? 8px : 16px;
+    Rectangle {
+        visible: root.tag.text != "";
+        background: root.short ? root.tag.tone : transparent;
+        border-width: 1px;
+        border-color: root.tag.tone;
+    }
+
+    label := Text {
+        x: 5px;
+        width: max(0px, parent.width - 10px);
+        visible: !root.short;
+        text: Skin.upper(root.tag.text);
+        color: root.tag.tone;
+        font-family: Skin.display;
+        font-size: 9px;
+        font-weight: Skin.display-bold;
+        letter-spacing: 0.6px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// What colors a chip's name: its class, which has no column of its own (a Program Advance's colors it as a Standard
+// chip's: its class is the strip's word for it, in the auto battle data's).
+export enum ChipKind {
+    standard,
+    mega,
+    giga,
+    program-advance,
+    // (BN5's Dark Chips.)
+    dark,
+}
+
+// A chip's name's color, by its class: `plain`, a Standard chip's.
+export global ChipTone {
+    public pure function of(kind: ChipKind, plain: color) -> color {
+        return kind == ChipKind.mega ? Colors.mega : kind == ChipKind.giga ? Colors.giga : kind == ChipKind.dark ? Colors.dark : plain;
+    }
+}
+
+// A folder's entry marked: its Regular chip, or one of its two tag chips.
+export enum ChipMark {
+    none,
+    regular,
+    tag1,
+    tag2,
+}
+
+// A folder's entry, as a row shows it.
+export struct ChipCell {
+    // (An entry with no chip: a folder being made.)
+    there: bool,
+    icon: image,
+    name: string,
+    kind: ChipKind,
+    mark: ChipMark,
+    element: image,
+    code: string,
+    // The folder's rules have something against the entry: its name is in the error red (an empty entry's box, which
+    // has no name), as every item of a build is marked that has a problem.
+    flagged: bool,
+    // The version its chip is one's own (a Giga chip's), marked after its name; none (no text) outside the editor.
+    version: VersionTag,
+}
+
+// A chip's row, 26 tall (`big`: 40, a phone's list): its number in the folder, its icon, its name (Mega blue, Giga
+// pink), REG or TAG1 or TAG2, its element, its code. The overview's rows, and the folder editor's. `chosen` marks
+// it (the slot a folder editor is filling).
+export component ChipRow inherits Rectangle {
+    in property <ChipCell> chip;
+    // Its number, from 1; 0: no number (a player's panel in a match).
+    in property <int> number;
+    in property <bool> big;
+    in property <bool> chosen;
+    in property <bool> hover;
+    property <length> gap: root.number > 0 ? 8px : 6px;
+    property <length> pad: root.number > 0 ? 8px : 4px;
+    property <length> icon-x: root.number > 0 ? root.pad + 22px + root.gap : root.pad;
+    property <length> code-x: self.width - root.pad - 18px;
+    property <length> element-x: root.code-x - root.gap - 16px;
+    property <length> mark-width: root.number > 0 ? 34px : 30px;
+    property <length> mark-x: root.element-x - root.gap - root.mark-width;
+    height: root.big ? 40px : Layout.chip-row;
+    Rectangle {
+        background: root.chosen ? @linear-gradient(90deg, Skin.tint 0%, Skin.clear 85%) : root.hover ? @linear-gradient(90deg, Skin.tint-hover 0%, Skin.clear 85%) : transparent;
+    }
+
+    Rectangle {
+        x: 0;
+        width: 2px;
+        background: root.chosen ? Skin.cursor : transparent;
+    }
+
+    Text {
+        x: root.pad;
+        width: 22px;
+        text: root.number <= 0 ? "" : (root.number < 10 ? "0\{root.number}" : "\{root.number}");
+        color: Skin.dim;
+        font-family: Skin.mono;
+        font-size: 11px;
+        font-weight: 500;
+        vertical-alignment: center;
+    }
+
+    // (An empty entry: where its chip's icon would be.)
+    Rectangle {
+        x: root.icon-x;
+        y: (parent.height - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        border-width: root.chip.there ? 0px : 1px;
+        border-color: root.chip.flagged ? Skin.bad : Skin.line;
+        Image {
+            source: root.chip.icon;
+            image-rendering: pixelated;
+        }
+    }
+
+    // (A name has the mark's room too where the entry has no mark: nothing beside it moves. Its version's mark
+    // follows it, a square of its color where the name and the mark's name don't both fit.)
+    property <length> name-room: max(0px, (root.chip.mark == ChipMark.none ? root.element-x : root.mark-x) - root.gap - name.x);
+    name := Text {
+        x: root.icon-x + 16px + root.gap;
+        width: max(0px, root.name-room - (version.width > 0 ? version.width + 6px : 0px));
+        text: root.chip.name;
+        color: root.chip.flagged ? Skin.bad : ChipTone.of(root.chip.kind, Skin.text);
+        font-family: Skin.body;
+        font-size: root.big ? 14px : 12px;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    version := VersionMark {
+        x: name.x + min(name.width, name.preferred-width) + 6px;
+        y: (parent.height - self.height) / 2;
+        tag: root.chip.version;
+        short: name.preferred-width + 6px + self.natural-width > root.name-room;
+    }
+
+    Text {
+        x: root.mark-x;
+        width: root.mark-width;
+        text: root.chip.mark == ChipMark.regular ? "REG" : root.chip.mark == ChipMark.tag1 ? "TAG1" : root.chip.mark == ChipMark.tag2 ? "TAG2" : "";
+        color: root.chip.mark == ChipMark.regular ? Colors.regular : Colors.tag;
+        font-family: Skin.body;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    Image {
+        x: root.element-x;
+        y: (parent.height - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        source: root.chip.element;
+        image-rendering: pixelated;
+    }
+
+    Text {
+        x: root.code-x;
+        width: 18px;
+        text: root.chip.code;
+        color: Colors.code;
+        font-family: Skin.mono;
+        font-size: 13px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// The row being dragged, under the pointer: lifted (a little larger, raised, with a shadow and a line in the
+// cursor's color), with the number it would have where it would land. Over the library (`removing`), its line is in
+// the error color and it fades back: let go, it is taken out.
+export component LiftedRow inherits Rectangle {
+    in property <ChipCell> chip;
+    in property <int> number;
+    in property <bool> big;
+    in property <bool> removing;
+    Lifted {
+        removing: root.removing;
+        ChipRow {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            chip: root.chip;
+            number: root.number;
+            big: root.big;
+            chosen: !root.removing;
+        }
+    }
+}
+
+// One of the folder's counts: its word, and what the folder holds of its limit, which ticks as it changes. In the
+// error red when it is past its limit.
+export component CountBox inherits Rectangle {
+    in property <string> label;
+    in property <int> value;
+    in property <string> suffix;
+    in property <length> value-width;
+    in property <bool> over;
+    width: name.preferred-width + 4px + root.value-width;
+    height: 16px;
+    name := Text {
+        x: 0;
+        width: self.preferred-width;
+        text: root.label;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+
+    Count {
+        x: name.preferred-width + 4px;
+        width: root.value-width;
+        value: root.value;
+        suffix: root.suffix;
+        color: root.over ? Skin.bad : Skin.text;
+    }
+}
+
+// A chip in one of its codes, as the library lists it. `note` is how many the folder holds, or with `refused`
+// why it can't go in.
+export struct LibraryRow {
+    icon: image,
+    name: string,
+    kind: ChipKind,
+    note: string,
+    refused: bool,
+    megabytes: string,
+    attack: string,
+    element: image,
+    code: string,
+    // The version its chip is one's own (a Giga chip's), marked after its name.
+    version: VersionTag,
+}
+
+// The sort's direction: an arrow, down for descending. Enter turns it.
+component DirectionButton inherits Rectangle {
+    in property <bool> descending;
+    width: 40px;
+    height: 40px;
+    Cut {
+        cut: 7px;
+        background: hit.pressed || reach.pressed ? Skin.line : (hit.has-hover ? Skin.raised-hover : Skin.raised);
+    }
+
+    Path {
+        width: 10px;
+        height: 12px;
+        stroke: Skin.text;
+        stroke-width: 1.5px;
+        commands: root.descending ? "M 5 0 L 5 11 M 1 7 L 5 11 L 9 7" : "M 5 12 L 5 1 M 1 5 L 5 1 L 9 5";
+    }
+
+    // (A phone's tap reaches past it to 44 square.)
+    reach := Reach {
+        box-width: root.width;
+        box-height: root.height;
+        nav: Control.lib-direction;
+    }
+
+    hit := Focusable {
+        nav: Control.lib-direction;
+    }
+}
+
+// A library's head: its title, the search field, the sort and its direction. The Folder's, the Patch cards' and
+// the Auto battle's libraries have it (one component, where it was three copies), each with what its view says:
+// `in-library` lights the title while the focus is in the library. (A phone's sheet has no room for the two
+// titles; a `compact` one, a library in a column of three, has its title over it and none of its own.)
+export component LibraryHead inherits Rectangle {
+    in property <bool> in-library;
+    in property <bool> compact;
+    in property <string> search;
+    in property <string> placeholder;
+    in property <string> sort;
+    in property <bool> descending;
+    // (A phone's pane held sideways is too narrow for them as well, and a narrow window's.)
+    property <bool> bare: Skin.handheld || root.compact || self.width < 520px;
+    property <length> title-width: root.bare ? 0px : title.preferred-width + 12px;
+    property <length> sort-width: root.bare ? 132px : 176px;
+    property <length> sort-title-width: root.bare ? 0px : sort-title.preferred-width + 12px;
+    height: 40px;
+    title := Label {
+        x: 0;
+        y: 0;
+        width: self.preferred-width;
+        height: 40px;
+        visible: !root.bare;
+        text: Skin.upper(Words.library);
+        color: root.in-library ? Skin.cursor : Skin.muted;
+    }
+
+    Field {
+        x: root.title-width;
+        y: 0;
+        width: parent.width - root.title-width - root.sort-title-width - root.sort-width - 12px - 40px - 12px;
+        nav: Control.lib-search;
+        text: root.search;
+        placeholder: root.placeholder;
+    }
+
+    sort-title := Label {
+        x: parent.width - 40px - 12px - root.sort-width - 12px - self.width;
+        y: 0;
+        width: self.preferred-width;
+        height: 40px;
+        visible: !root.bare;
+        text: Skin.upper(Words.sort);
+    }
+
+    Select {
+        x: parent.width - 40px - 12px - root.sort-width;
+        y: 0;
+        width: root.sort-width;
+        nav: Control.lib-sort;
+        value: root.sort;
+    }
+
+    DirectionButton {
+        x: parent.width - 40px;
+        y: 0;
+        descending: root.descending;
+
+        Rectangle { }  // (Copied in.)
+    }
+}
+
+// A row of a library beside a build's list, one look for each that has a cost (the Patch cards tab's cards, the Party
+// tab's programs, its partners' programs too): what leads it, `lead-width` wide (its children: a card's number, a
+// program's blocks), its name with its version's mark (dim where `refused`; Empty's look where `empty`), a note right
+// before its end (in the error red where `bad`: why it can't go in), and its end (a cost, a slot; none on a phone).
+// `dx` shakes it. The pointer over it tints it and, through its touch (`nav`, `drag`, `removable`), shows it in the
+// strip and drags it; `inert`: a copy under the pointer, or a row whose touch is its own (one that stays put while it
+// shifts), which takes none of it. (Its children are placed in the lead's box as they say: give them an `x`.)
+export component LibraryRowLook inherits Rectangle {
+    in property <length> lead-width: 30px;
+    in property <string> name;
+    in property <VersionTag> version;
+    in property <bool> refused;
+    in property <bool> empty;
+    in property <string> note;
+    in property <bool> bad;
+    in property <string> end;
+    in property <length> end-width: 52px;
+    in property <int> end-weight: 500;
+    in property <length> dx;
+    in property <Control> nav;
+    in property <int> nav-index;
+    in property <Control> drag;
+    in property <bool> removable;
+    in property <bool> inert;
+    property <length> end-x: self.width - 8px - root.end-width;
+    // (As the folder's library: a phone's row keeps what the note's words take.)
+    property <length> note-width: Skin.handheld ? min(96px, note-text.preferred-width) : 104px;
+    property <length> note-x: root.end-x - (Skin.handheld ? 0px : 8px) - root.note-width;
+    property <length> name-x: 8px + root.lead-width + 8px;
+    // (The name's room, up to the note; the version's mark follows the name, a square of its color where the two don't
+    // fit.)
+    property <length> name-room: max(0px, root.note-x - 8px - root.name-x);
+    Rectangle {
+        background: touch.has-hover ? @linear-gradient(90deg, Skin.tint-hover 0%, Skin.clear 85%) : transparent;
+    }
+
+    Rectangle {
+        x: 8px + root.dx;
+        width: root.lead-width;
+        @children
+    }
+
+    name := Text {
+        x: root.name-x + root.dx;
+        width: max(0px, root.name-room - (version.width > 0 ? version.width + 6px : 0px));
+        text: root.name;
+        color: root.refused || root.empty ? Skin.dim : Skin.text;
+        font-family: Skin.body;
+        font-size: Layout.row-name-size;
+        font-weight: root.empty ? 400 : Layout.row-name-weight;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    version := VersionMark {
+        x: name.x + min(name.width, name.preferred-width) + 6px;
+        y: (parent.height - self.height) / 2;
+        tag: root.version;
+        short: name.preferred-width + 6px + self.natural-width > root.name-room;
+        opacity: root.refused ? 0.5 : 1;
+    }
+
+    note-text := Text {
+        x: root.note-x + root.dx;
+        width: root.note-width;
+        text: root.note;
+        color: root.bad ? Skin.bad : Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        font-weight: root.bad ? 500 : 400;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Text {
+        x: root.end-x;
+        width: root.end-width;
+        visible: !Skin.handheld;
+        text: root.end;
+        color: Skin.muted;
+        font-family: Skin.mono;
+        font-size: 12px;
+        font-weight: root.end-weight;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+
+    touch := RowTouch {
+        enabled: !root.inert;
+        nav: root.nav;
+        nav-index: root.nav-index;
+        removable: root.removable;
+        drag: root.drag;
+        describes: !root.inert;
+    }
+}

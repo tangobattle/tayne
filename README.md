@@ -52,15 +52,19 @@ tayne::app! {
 
 ## The pages of a Battle Network build
 
-`tayne-battlenetwork` has the NaviCust's page: its markup (`@tayne-battlenetwork/navicust.slint`), and in Rust the shapes of the programs, where they end on the board, and what the pointer does there. The app fills the global `NavicustView`, answers the page's controls, and applies the edits: what a build holds and what its game's rules say are the app's.
+`tayne-battlenetwork` has the pages a build is edited on. The app fills each page's global, answers its controls, and applies the edits: what a build holds and what its game's rules say are the app's. A page is imported as `@tayne-battlenetwork/<file>`:
 
-An app with the page supplies one more file, `battlenetwork.slint`:
+- `folder.slint`, the folder and the library beside it: `FolderTab`, and on a phone `FolderOverlay`. Its global is `FolderView`.
+- `navicust.slint`, the NaviCust and its programs: `NavicustTab` and `NavicustOverlay`. Its global is `NavicustView`. In Rust, `navicust` has the programs' shapes, where they end on the board, and what the pointer does there.
+- `parts.slint`, what the pages are made of: a chip's row, a count against its limit, a library's head and rows.
 
-- `Colors`: the page's colors that `Skin` doesn't have.
+An app with the pages supplies one more file, `battlenetwork.slint`:
+
+- `Colors`: the pages' colors that `Skin` doesn't have.
 - `Layout`: the sizes that `Skin` doesn't have.
-- `Words`: every word the page shows, in the app's language. One left out fails the build.
+- `Words`: every word the pages show, in the app's language. One left out fails the build.
 
-Its `Control` has the page's controls: `cell`, `clear`, `color`, `compress`, `drag`, `open-programs`, `programs`, `programs-close`, `programs-search`, `remove`, `turn` and `turn-back`. An app that can't say what a NaviCust does sets `has-effects` to false, and the page leaves those panels out.
+Its `Control` has their controls. The folder's are `slot` and `clear`, and a library's are `lib-close`, `lib-direction`, `lib-regular`, `lib-remove`, `lib-rows`, `lib-search`, `lib-sort` and `lib-tag`. A row dragged is `Drag`'s to tell the app of. The NaviCust's are `cell`, `clear`, `color`, `compress`, `drag`, `open-programs`, `programs`, `programs-close`, `programs-search`, `remove`, `turn` and `turn-back`. An app that can't say what a NaviCust does sets `has-effects` to false, and the page leaves those panels out.
 
 ## A setting that is taken
 

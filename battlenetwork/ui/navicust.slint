@@ -32,11 +32,7 @@ import { PanelBack } from "@tayne/panels.slint";
 import { ListView } from "@tayne/scroll.slint";
 import { ArrowLeft, ArrowRight } from "@tayne/shapes.slint";
 import { Label, Message, ProblemNote, Refusal } from "@tayne/text.slint";
-
-// A phone held sideways: its sizes, in two columns.
-global Held {
-    out property <bool> sideways: Skin.handheld && !Skin.upright;
-}
+import { Held } from "parts.slint";
 
 // What the board has at a cell: nothing (BN6's corners), a cell of the board, or one of its out-of-bounds ring.
 export enum CellKind {

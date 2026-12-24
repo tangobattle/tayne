@@ -1,0 +1,849 @@
+// The folder's page of a build's editor. A strip describes the chip under the cursor, from either pane. The folder is
+// framed, its header holding what it has against its limits, then its two columns of fifteen; and beside it the library
+// is an open list, with a search field, the sort and its direction, and a row for each chip in each of its codes. A
+// chip's class is its name's color. A chip that can't go in stays, greyed, with why at the end of its row in the error
+// red, where the app says.
+//
+// On a phone the folder is one column under its counts, and the library opens as a sheet from the bottom
+// (`FolderOverlay`), with what a slot's keys do as buttons. Held sideways there is no strip: the folder, framed, is the
+// phone's one column under the desktop's header, and the library is beside it, the sheet's buttons over its rows.
+//
+// The app fills `FolderView`, and supplies the page's colors, sizes and words (`@app/battlenetwork.slint`) and the
+// controls it names (`@app/control.slint`).
+
+import { Colors, Layout, Words } from "@app/battlenetwork.slint";
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Audit } from "@tayne/audit.slint";
+import { Button, ButtonKind, WordButton } from "@tayne/controls.slint";
+import { DropGap, RemoveTarget } from "@tayne/dragged.slint";
+import { Flash, Shake, Tween } from "@tayne/motion.slint";
+import { Drag, Focusable, Nav } from "@tayne/nav.slint";
+import { PanelBack } from "@tayne/panels.slint";
+import { ListView, RowTouch } from "@tayne/scroll.slint";
+import { Label, ProblemNote, Refusal } from "@tayne/text.slint";
+import { ChipCell, ChipKind, ChipRow, ChipTone, CountBox, Held, LibraryHead, LibraryRow, LiftedRow, VersionMark, VersionTag } from "parts.slint";
+
+// The chip under the cursor, for the strip: its picture, its name and code, the game's description of it, its
+// element's icon, its facts (its class, its MB, its attack, how many the folder holds), why a mark asked of it wasn't
+// made (`problem`: a refusal), and what the build's problems have against it, the ruleset's among them (`fault`: said
+// where there is no refusal).
+export struct ChipDetail {
+    there: bool,
+    art: image,
+    name: string,
+    kind: ChipKind,
+    code: string,
+    description: string,
+    element: image,
+    facts: [string],
+    problem: string,
+    fault: string,
+}
+
+// One of the folder's counts.
+export enum FolderCountKind {
+    chips,
+    // (BN3's navi chips.)
+    navi,
+    mega,
+    giga,
+    dark,
+    // The Regular chip's memory, and the tag chips'.
+    regular,
+    tag,
+}
+
+// What the folder holds of one of them, against its limit (-1: none), and whether it is past
+// it.
+export struct FolderCount {
+    kind: FolderCountKind,
+    value: int,
+    limit: int,
+    over: bool,
+}
+
+// What the page shows: the app sets these.
+export global FolderView {
+    // The strip.
+    in property <ChipDetail> detail;
+    // The folder: its entries, the one being filled, and what it holds. The one being filled has the chosen row's
+    // mark while the focus is on it or in the library, the cursor shown or not (after a click the cursor is hidden,
+    // and the focus stays on the entry clicked: the mark is what shows it); -1, no entry marked.
+    in property <[ChipCell]> slots;
+    in property <int> slot;
+    out property <int> marked: (self.in-library || Nav.id == Control.slot) ? self.slot : -1;
+    // What it holds of each thing it is limited in, the chips first; and the memory the Regular chip and the tag chips
+    // take. `has-regular`, `has-tags`: the game's folders have them. `holds`: there is a chip in it.
+    in property <[FolderCount]> counts;
+    in property <[FolderCount]> memories;
+    in property <bool> has-regular: true;
+    in property <bool> has-tags;
+    in property <bool> holds;
+    // What the game's rules have against the folder ("29 chips, a folder has 30", an entry's chip in a code it doesn't
+    // come in), the first and "+n more": said in its header. An entry a problem is about
+    // has its name red.
+    in property <string> problems;
+    // The entry a chip just landed in, counted: it flashes.
+    in property <int> landed;
+    in property <int> landed-seq;
+    // The library: its rows as sorted and searched, the sort (its place in `Words.folder-sorts`) and its direction.
+    in property <[LibraryRow]> rows;
+    in property <string> search;
+    in property <int> sort;
+    in property <bool> descending;
+    // The row that was refused, counted: it shakes.
+    in property <int> refused: -1;
+    in property <int> refused-seq;
+    // The cursor is in the library: its title is lit, the folder's isn't.
+    in property <bool> in-library;
+    // On a phone: the library's sheet is open.
+    in property <bool> sheet;
+    // The library's chip being dragged into the folder, as an entry would show it.
+    in property <ChipCell> ghost;
+}
+
+// Where entry `i` would be while one is dragged: at the place it shifts to (the dragged one where it would land). A
+// library's chip dragged (`filling`) shifts none: it takes the place of the chip of the entry it would land in (`to`).
+export global FolderDrag {
+    out property <bool> on: Drag.on && Drag.list == Control.slot;
+    out property <bool> filling: Drag.on && Drag.list == Control.lib-rows;
+    out property <int> to: self.on || self.filling ? Drag.to : -1;
+    public pure function shown(i: int) -> int {
+        return !self.on || self.to < 0 ? i : i == Drag.from ? self.to : (Drag.from < i && i <= self.to) ? i - 1 : (self.to <= i && i < Drag.from) ? i + 1 : i;
+    }
+}
+
+// One of the folder's counts, by its word.
+component FolderCountBox inherits CountBox {
+    in property <FolderCount> count;
+    property <bool> memory: root.count.kind == FolderCountKind.regular || root.count.kind == FolderCountKind.tag;
+    label: Words.folder-count(root.count.kind == FolderCountKind.chips ? 0 : root.count.kind == FolderCountKind.navi ? 1 : root.count.kind == FolderCountKind.mega ? 2 : root.count.kind == FolderCountKind.giga ? 3 : root.count.kind == FolderCountKind.dark ? 4 : root.count.kind == FolderCountKind.regular ? 5 : 6);
+    value: root.count.value;
+    suffix: "/" + (root.count.limit < 0 ? "∞" : root.count.limit) + (root.memory && root.count.limit >= 0 ? " MB" : "");
+    value-width: root.memory ? 52px : 32px;
+    over: root.count.over;
+}
+
+// A folder's entry as a list's row (a phone's 40 tall): the chip's row, and a click on it the entry's. (Its touch is
+// its own; it is in one list, and copied into it) `dy` is where it is shifted to while another
+// is dragged (the one dragged is drawn under the pointer, `gone` here).
+component SlotRow inherits Rectangle {
+    in property <int> index;
+    in property <length> dy;
+    in property <bool> gone;
+    height: Skin.handheld ? 40px : Layout.chip-row;
+    ChipRow {
+        x: 0;
+        y: root.dy;
+        big: Skin.handheld;
+        height: root.height;
+        chip: FolderView.slots[root.index];
+        number: FolderDrag.shown(root.index) + 1;
+        hover: touch.has-hover;
+        opacity: root.gone ? 0 : 1;
+        animate y {
+            duration: FolderDrag.on ? Skin.quick : 0ms;
+            easing: ease-out;
+        }
+    }
+
+    touch := RowTouch {
+        nav: Control.slot;
+        nav-index: root.index;
+        drag: Control.slot;
+        removable: true;
+    }
+}
+
+// One of the folder's entries: the overview's row, as a control. A click on it while it is marked takes its chip
+// out; a drag takes it to another place (`dx`, `dy`: where it is shifted to while another is dragged; the one
+// dragged is drawn under the pointer, `gone` here).
+component SlotView inherits Rectangle {
+    in property <ChipCell> chip;
+    in property <int> index;
+    in property <bool> chosen;
+    in property <length> dx;
+    in property <length> dy;
+    in property <bool> gone;
+    ChipRow {
+        x: root.dx;
+        y: root.dy;
+        width: root.width;
+        height: root.height;
+        chip: root.chip;
+        number: FolderDrag.shown(root.index) + 1;
+        chosen: root.chosen;
+        hover: hit.has-hover && !FolderDrag.on;
+        opacity: root.gone ? 0 : 1;
+        animate x, y {
+            duration: FolderDrag.on ? Skin.quick : 0ms;
+            easing: ease-out;
+        }
+    }
+
+    hit := Focusable {
+        nav: Control.slot;
+        nav-index: root.index;
+        drag: Control.slot;
+        removable: true;
+        describes: true;
+    }
+}
+
+// A row of the library: the chip's icon and name, a note (how many the folder holds; or why it can't go in, in
+// the error red, the row greyed), its MB and its attack, its element, its code. `dx` shakes it.
+component LibraryRowView inherits Rectangle {
+    in property <LibraryRow> line;
+    in property <int> nav-index;
+    in property <length> dx;
+    // (As a phone's, in a narrow window.)
+    property <bool> tight: Skin.handheld || self.width < 480px;
+    property <length> code-x: self.width - 8px - 18px;
+    property <length> element-x: root.code-x - 8px - 16px;
+    // (A phone's sheet has no room for the MB and the attack, nor a phone's pane sideways.)
+    property <length> attack-x: root.tight ? root.element-x : root.element-x - 8px - 40px;
+    property <length> megabytes-x: root.tight ? root.element-x : root.attack-x - 8px - 56px;
+    // (Its note's column on a desktop; a phone's row keeps for it what its words take, and the name has the rest.)
+    property <length> note-width: root.tight ? min(118px, note.preferred-width) : 150px;
+    property <length> note-x: root.megabytes-x - 8px - root.note-width;
+    Rectangle {
+        background: touch.has-hover ? @linear-gradient(90deg, Skin.tint-hover 0%, Skin.clear 85%) : transparent;
+    }
+
+    Image {
+        x: 8px + root.dx;
+        y: (parent.height - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        source: root.line.icon;
+        image-rendering: pixelated;
+        opacity: root.line.refused ? 0.5 : 1;
+    }
+
+    // (The chip's version's mark follows its name: a square of its color where the two don't fit.)
+    property <length> name-room: max(0px, root.note-x - 8px - 32px);
+    name := Text {
+        x: 32px + root.dx;
+        width: max(0px, root.name-room - (version.width > 0 ? version.width + 6px : 0px));
+        text: root.line.name;
+        color: ChipTone.of(root.line.kind, root.line.refused ? Skin.dim : Skin.text);
+        opacity: root.line.refused && root.line.kind != ChipKind.standard ? 0.5 : 1;
+        font-family: Skin.body;
+        font-size: Layout.row-name-size;
+        font-weight: Layout.row-name-weight;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    version := VersionMark {
+        x: name.x + min(name.width, name.preferred-width) + 6px;
+        y: (parent.height - self.height) / 2;
+        tag: root.line.version;
+        short: name.preferred-width + 6px + self.natural-width > root.name-room;
+        opacity: root.line.refused ? 0.5 : 1;
+    }
+
+    note := Text {
+        x: root.note-x + root.dx;
+        width: root.note-width;
+        text: root.line.note;
+        color: root.line.refused ? Skin.bad : Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        font-weight: root.line.refused ? 500 : 400;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Text {
+        x: root.megabytes-x;
+        width: 56px;
+        visible: !root.tight;
+        text: root.line.megabytes;
+        color: Skin.muted;
+        font-family: Skin.mono;
+        font-size: 12px;
+        font-weight: 500;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+
+    Text {
+        x: root.attack-x;
+        width: 40px;
+        visible: !root.tight;
+        text: root.line.attack;
+        color: Skin.muted;
+        font-family: Skin.mono;
+        font-size: 12px;
+        font-weight: 500;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+
+    Image {
+        x: root.element-x;
+        y: (parent.height - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        source: root.line.element;
+        image-rendering: pixelated;
+        opacity: root.line.refused ? 0.5 : 1;
+    }
+
+    Text {
+        x: root.code-x;
+        width: 18px;
+        text: root.line.code;
+        color: Colors.code;
+        font-family: Skin.mono;
+        font-size: 13px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    // (Dragged into the folder beside it, on a desktop: a phone's library is a sheet over the folder.)
+    touch := RowTouch {
+        nav: Control.lib-rows;
+        nav-index: root.nav-index;
+        drag: Skin.upright ? Control.none : Control.lib-rows;
+        describes: true;
+    }
+}
+
+// The library: its title, the search field, the sort and its direction, and under them its rows, fifteen
+// showing. (A phone's sheet has no room for the two titles.) Its rows start `list-top` down: under the head, or
+// under what a pane puts between (a phone's sideways: the sheet's buttons).
+component LibraryPane inherits Rectangle {
+    in property <length> list-top: 52px;
+    shake := Shake {
+        seq: FolderView.refused-seq;
+    }
+
+    LibraryHead {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        in-library: FolderView.in-library;
+        search: FolderView.search;
+        placeholder: Words.search-chips;
+        sort: Words.folder-sorts[FolderView.sort];
+        descending: FolderView.descending;
+    }
+
+    list := ListView {
+        x: Skin.upright ? 0px : 4px;
+        y: root.list-top;
+        width: parent.width - self.x;
+        height: parent.height - root.list-top;
+        nav: Control.lib-rows;
+        count: FolderView.rows.length;
+        row-height: Layout.list-row;
+        chosen: self.focused-row;
+        // (A mouse's drag on a row takes its chip into the folder: the wheel scrolls.)
+        mouse-pan: Skin.upright;
+        for slot in list.shown: LibraryRowView {
+            property <int> at: list.first + slot;
+            y: self.at * list.pitch;
+            width: list.row-width;
+            height: list.row-height;
+            line: FolderView.rows[self.at];
+            nav-index: self.at;
+            dx: self.at == FolderView.refused ? shake.dx : 0px;
+
+            Rectangle { }  // (Copied in.)
+        }
+    }
+}
+
+export component FolderTab inherits Rectangle {
+    // (The folder's tab starts 4 nearer the tab bar than the others: the strip, the two panes and their gaps
+    // are the page's whole height.)
+    property <length> top: -4px;
+    // (Sideways: no strip, and the two panes share the tab's width, the folder a little the wider where there is room.)
+    // Where the page is too short for the folder's fifteen rows under the strip, the strip is over the library alone,
+    // and the folder has the page's whole height beside them; its rows are closer where they must be, and where even so
+    // they don't fit it is one column that scrolls, as a phone's.
+    property <bool> strip-aside: !Skin.handheld && root.height - root.top - 116px - 18px < 52px + 15 * (Layout.chip-row + 2px) + 8px;
+    property <length> strip-x: root.strip-aside ? root.pane-width + 24px : 0px;
+    property <length> library-y: Held.sideways ? 0px : root.top + 104px + 12px;
+    property <length> pane-y: root.strip-aside ? root.top : root.library-y;
+    property <length> slot-pitch: min(Layout.chip-row + 2px, floor((root.pane-height - 60px) / 15 / 1px) * 1px);
+    property <bool> columns: !Skin.handheld && root.slot-pitch >= 20px;
+    // (Beside the folder the strip is narrower: its description takes two lines, and why a mark wasn't made is said in
+    // that one's place.)
+    property <length> name-y: root.top + (root.strip-aside ? 10px : 19px);
+    property <length> words-x: root.strip-x + 120px;
+    property <length> pane-width: Held.sideways ? (root.width - 12px) / 2 + (root.width < 700px ? 0px : 24px) : 528px;
+    // The panes run down to 18 over the tab's foot (482 tall at the reference window: the folder's fifteen rows and
+    // its header); the library's list fills its pane. (Sideways, to the tab's foot.)
+    property <length> pane-height: root.height - root.pane-y - (Held.sideways || root.strip-aside ? 0px : 18px);
+    property <length> slot-width: (root.pane-width - 24px - 12px) / 2;
+    // A phone: the counts' box, its last line kept for what is wrong with the folder, and the folder in one column
+    // under it.
+    property <length> counts-height: 24px + 22px * ceil((FolderView.counts.length + FolderView.memories.length) / 2) + 22px;
+    // The folder's header: its title, its counts and CLEAR at its right end on one line where the language's words
+    // leave them the room, else the counts on a line of their own under the title and CLEAR. The header is 44 either
+    // way, and which it is depends on the language alone, never on what the folder holds. (What is wrong with the
+    // folder is said in the strip of each entry it is about, and by its counts in the error red.)
+    property <length> counts-width: counts.preferred-width;
+    property <bool> two-lines: folder-title.preferred-width + 12px + root.counts-width + 12px + clear.width - 2 * clear.pad > root.pane-width - 24px;
+    property <length> counts-y: root.pane-y + (root.two-lines ? 24px : 14px);
+    // (Where the counts end: before CLEAR on its line, else at the header's right end.)
+    property <length> counts-right: root.two-lines ? root.pane-width - 12px : clear.x + clear.pad - 12px;
+    // (The screenshot pass is told if the counts don't fit the pane even so.)
+    property <bool> counts-over: Skin.audit && !Skin.handheld && root.counts-width > root.pane-width - 24px + 0.5px;
+    // Where entry `i` is in the framed folder's two columns.
+    pure function slot-x(i: int) -> length {
+        return 12px + floor(i / 15) * (root.slot-width + 12px);
+    }
+    pure function slot-y(i: int) -> length {
+        return root.pane-y + 52px + mod(i, 15) * root.slot-pitch;
+    }
+    changed counts-over => {
+        if root.counts-over {
+            Audit.clipped("the folder's counts");
+        }
+    }
+
+    // ---- The strip: the chip under the cursor.
+    PanelBack {
+        x: root.strip-x;
+        y: root.top;
+        width: parent.width - self.x;
+        height: Skin.handheld ? 0px : 104px;
+        visible: !Skin.handheld;
+    }
+
+    Image {
+        x: root.strip-x + 18px;
+        y: root.top + 16px;
+        width: 84px;
+        height: 72px;
+        visible: !Skin.handheld;
+        source: FolderView.detail.art;
+        image-rendering: pixelated;
+    }
+
+    // (The name and code end where the strip's top right, the refusal's and the problem's, begins.)
+    HorizontalLayout {
+        x: root.words-x;
+        y: root.name-y;
+        width: max(0px, root.strip-aside ? root.width - self.x - 16px : root.width / 2 - self.x - 8px);
+        height: 20px;
+        visible: !Skin.handheld;
+        spacing: 6px;
+        alignment: start;
+        Text {
+            text: FolderView.detail.name;
+            color: ChipTone.of(FolderView.detail.kind, Skin.text);
+            font-family: Skin.body;
+            font-size: 16px;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        Text {
+            text: FolderView.detail.code;
+            color: Colors.code;
+            font-family: Skin.mono;
+            font-size: 16px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+
+    // (Why the mark asked of the entry under the cursor wasn't made: the strip's refusal; else what the rules have
+    // against it.)
+    Refusal {
+        x: root.strip-aside ? root.words-x : root.width / 2;
+        y: root.name-y + (root.strip-aside ? 24px : 0px);
+        width: root.width - self.x - 16px;
+        visible: !Skin.handheld;
+        text: FolderView.detail.problem;
+        problem: FolderView.detail.fault;
+
+        Rectangle { }  // (Copied in.)
+    }
+
+    Text {
+        x: root.words-x;
+        y: root.name-y + 24px;
+        width: parent.width - self.x - 16px;
+        height: root.strip-aside ? 36px : 18px;
+        visible: !Skin.handheld && !(root.strip-aside && (FolderView.detail.problem != "" || FolderView.detail.fault != ""));
+        text: FolderView.detail.description;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: 13px;
+        vertical-alignment: center;
+        wrap: root.strip-aside ? TextWrap.word-wrap : TextWrap.no-wrap;
+        overflow: elide;
+    }
+
+    HorizontalLayout {
+        x: root.words-x;
+        y: root.name-y + (root.strip-aside ? 66px : 50px);
+        width: parent.width - self.x - 16px;
+        height: 16px;
+        visible: !Skin.handheld;
+        spacing: 16px;
+        alignment: start;
+        Image {
+            width: FolderView.detail.there ? 16px : 0px;
+            height: 16px;
+            source: FolderView.detail.element;
+            image-rendering: pixelated;
+        }
+
+        for fact in FolderView.detail.facts: Text {
+            text: fact;
+            color: Skin.muted;
+            font-family: Skin.body;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+
+    // ---- The folder, framed: its title and its counts, then its entries.
+    PanelBack {
+        x: 0;
+        y: Skin.upright ? 0px : root.pane-y;
+        width: Skin.upright ? parent.width : root.pane-width;
+        height: Skin.upright ? root.counts-height : root.pane-height;
+        accent: !Skin.upright;
+        fill: Skin.upright ? Skin.inset : Skin.panel;
+    }
+
+    folder-title := Label {
+        x: 12px;
+        y: root.pane-y + (Held.sideways ? 8px : root.two-lines ? 5px : 0px);
+        width: root.pane-width - 24px;
+        height: Held.sideways || root.two-lines ? 14px : 44px;
+        visible: !Skin.upright;
+        text: Skin.upper(Words.folder);
+        color: FolderView.in-library ? Skin.muted : Skin.cursor;
+    }
+
+    // (On a phone the counts are two columns in their own box; sideways two lines under the title from its left, the
+    // chips, then the memory.)
+    counts := HorizontalLayout {
+        x: Held.sideways ? 12px : root.counts-right - self.width;
+        y: Held.sideways ? root.pane-y + 30px : root.counts-y;
+        width: self.preferred-width;
+        height: 16px;
+        visible: !Skin.upright;
+        spacing: 12px;
+        for count in FolderView.counts: FolderCountBox {
+            count: count;
+        }
+        if !Held.sideways: HorizontalLayout {
+            spacing: 12px;
+            for count in FolderView.memories: FolderCountBox {
+                count: count;
+            }
+        }
+    }
+
+    if Held.sideways: HorizontalLayout {
+        x: 12px;
+        y: root.pane-y + 48px;
+        width: self.preferred-width;
+        height: 16px;
+        spacing: 12px;
+        for count in FolderView.memories: FolderCountBox {
+            count: count;
+        }
+    }
+
+    for count[i] in Skin.upright ? FolderView.counts : []: FolderCountBox {
+        x: mod(i, 2) == 0 ? 12px : root.width / 2;
+        y: 12px + floor(i / 2) * 22px;
+        count: count;
+    }
+
+    for count[i] in Skin.upright ? FolderView.memories : []: FolderCountBox {
+        property <int> at: FolderView.counts.length + i;
+        x: mod(self.at, 2) == 0 ? 12px : root.width / 2;
+        y: 12px + floor(self.at / 2) * 22px;
+        count: count;
+    }
+
+    // CLEAR: every entry emptied, its marks with it, asked first; dim where the folder holds nothing.
+    // At the header's right end, its word where a count's would end; on a phone at the right of the counts' box's first line.
+    clear := WordButton {
+        x: (Skin.upright ? parent.width : root.pane-width) - 12px + self.pad - self.width;
+        y: Skin.upright ? 12px : Held.sideways ? root.pane-y + 7px : root.two-lines ? root.pane-y + 4px : root.counts-y;
+        nav: Control.clear;
+        text: Skin.upper(Words.clear);
+        enabled: FolderView.holds;
+    }
+
+    // (What is wrong with the folder: a phone's last line of its counts' box; sideways on the header's first line,
+    // between the title and CLEAR.)
+    ProblemNote {
+        x: Held.sideways ? folder-title.x + folder-title.preferred-width + 12px : 12px;
+        y: Held.sideways ? root.pane-y + 7px : root.counts-height - 12px - self.height;
+        width: Held.sideways ? max(0px, clear.x - 12px - self.x) : parent.width - 24px;
+        visible: Skin.handheld;
+        text: FolderView.problems;
+    }
+
+    if !Skin.upright: Rectangle {
+        // (Where an entry would land while one is dragged. Where they aren't in two columns the entries are the
+        // list's, below.)
+        DropGap {
+            x: root.slot-x(max(0, FolderDrag.to));
+            y: root.slot-y(max(0, FolderDrag.to));
+            width: root.slot-width;
+            height: root.slot-pitch - 2px;
+            visible: FolderDrag.to >= 0 && root.columns;
+
+            Rectangle { }  // (Copied in.)
+        }
+
+        for chip[i] in FolderView.slots: SlotView {
+            x: root.slot-x(i);
+            y: root.slot-y(i);
+            visible: root.columns;
+            width: root.slot-width;
+            height: root.slot-pitch - 2px;
+            chip: chip;
+            index: i;
+            chosen: i == FolderView.marked;
+            dx: root.slot-x(FolderDrag.shown(i)) - self.x;
+            dy: root.slot-y(FolderDrag.shown(i)) - self.y;
+            gone: FolderDrag.on && i == Drag.from;
+
+            Rectangle { }  // (Copied in.)
+        }
+        // (The entry a chip landed in.)
+        Flash {
+            x: root.slot-x(FolderView.landed);
+            y: root.slot-y(FolderView.landed);
+            width: root.slot-width;
+            height: root.slot-pitch - 2px;
+            visible: root.columns;
+            seq: FolderView.landed-seq;
+
+            Rectangle { }  // (Copied in.)
+        }
+
+        // ---- The library, open. (Sideways, what a slot's keys do over its rows, as the phone's sheet has them: the
+        // Regular chip, a tag, taking the chip out, of the entry being filled.)
+        library := LibraryPane {
+            x: root.pane-width + (Held.sideways ? 12px : 24px);
+            y: root.library-y;
+            width: parent.width - self.x;
+            height: root.pane-y + root.pane-height - self.y - (Held.sideways ? 0px : 12px);
+            list-top: Held.sideways ? 96px : 52px;
+        }
+
+        regular-button := Button {
+            x: library.x;
+            y: library.y + 52px;
+            width: self.natural-width;
+            visible: Held.sideways && FolderView.has-regular;
+            enabled: Held.sideways && FolderView.has-regular;
+            nav: Held.sideways && FolderView.has-regular ? Control.lib-regular : Control.none;
+            text: Skin.upper(Words.regular);
+            compact: true;
+        }
+
+        tag-button := Button {
+            x: FolderView.has-regular ? regular-button.x + regular-button.width + 8px : regular-button.x;
+            y: regular-button.y;
+            width: self.natural-width;
+            visible: Held.sideways && FolderView.has-tags;
+            enabled: Held.sideways && FolderView.has-tags;
+            nav: Held.sideways && FolderView.has-tags ? Control.lib-tag : Control.none;
+            text: Skin.upper(Words.tag);
+            compact: true;
+        }
+
+        Button {
+            x: FolderView.has-tags ? tag-button.x + tag-button.width + 8px : tag-button.x;
+            y: regular-button.y;
+            width: self.natural-width;
+            visible: Held.sideways;
+            enabled: Held.sideways;
+            nav: Held.sideways ? Control.lib-remove : Control.none;
+            text: Skin.upper(Words.remove);
+            kind: ButtonKind.ghost;
+            danger: true;
+            compact: true;
+        }
+
+        // (An entry dragged over the library is taken out, let go there.)
+        RemoveTarget {
+            x: library.x - 8px;
+            y: library.y - 8px;
+            width: library.width + 8px;
+            height: library.height + 16px;
+            shown: FolderDrag.on && Drag.removing;
+            text: Skin.upper(Words.drop-to-remove);
+
+            Rectangle { }  // (Copied in.)
+        }
+
+        // (The entry being dragged, under the pointer, over everything; or a ghost of the library's chip, in an
+        // entry's shape, faint until it is over the entry it would go in.)
+        LiftedRow {
+            // (A library's row is wider than an entry: its ghost is held no farther in than its middle. Sideways an
+            // entry's is the phone's list's, below, and the ghost as wide as its rows.)
+            x: Drag.x - root.absolute-position.x - (FolderDrag.filling ? min(Drag.grab-x, self.width / 2) : Drag.grab-x);
+            y: Drag.y - root.absolute-position.y - Drag.grab-y;
+            width: root.columns ? root.slot-width : root.pane-width - 8px;
+            height: Skin.handheld ? 40px : root.columns ? root.slot-pitch - 2px : Layout.chip-row;
+            big: Skin.handheld;
+            visible: (FolderDrag.on && root.columns) || FolderDrag.filling;
+            opacity: FolderDrag.filling && FolderDrag.to < 0 ? 0.7 : 1;
+            chip: FolderDrag.filling ? FolderView.ghost : FolderView.slots[max(0, Drag.from)];
+            number: FolderDrag.filling ? 0 : FolderDrag.shown(max(0, Drag.from)) + 1;
+            removing: Drag.removing;
+        }
+    }
+
+    // (A phone's folder, and a low window's, one column of the lists' rows: upright under its counts' box, else in the
+    // frame under its header.)
+    if !root.columns: row-of := Rectangle {
+        property <length> tall: Skin.handheld ? 40px : Layout.chip-row;
+        folder := ListView {
+            x: Skin.upright ? 0px : 4px;
+            y: Skin.upright ? root.counts-height + 12px : root.pane-y + (Held.sideways ? 72px : 48px);
+            width: Skin.upright ? parent.width : root.pane-width - 8px;
+            height: Skin.upright ? parent.height - self.y : root.pane-y + root.pane-height - 4px - self.y;
+            nav: Control.slot;
+            count: FolderView.slots.length;
+            row-height: row-of.tall;
+            // (While an entry is dragged, the gap is where it is: no row is marked.)
+            chosen: FolderDrag.on ? -1 : FolderView.marked;
+            // (A mouse's drag on an entry moves it: the wheel scrolls.)
+            mouse-pan: false;
+            for at in folder.shown: SlotRow {
+                y: self.index * folder.pitch;
+                width: folder.row-width;
+                index: folder.first + at;
+                dy: (FolderDrag.shown(self.index) - self.index) * folder.pitch;
+                gone: FolderDrag.on && self.index == Drag.from;
+
+                Rectangle { }  // (Copied in.)
+            }
+        }
+
+        // (Where the entry dragged would land, over the list where it is scrolled to.)
+        Rectangle {
+            x: folder.x;
+            y: folder.y;
+            width: folder.row-width;
+            height: folder.height;
+            visible: FolderDrag.to >= 0;
+            clip: true;
+            DropGap {
+                x: 0;
+                y: max(0, FolderDrag.to) * folder.pitch - folder.scroll;
+                width: parent.width;
+                height: row-of.tall;
+
+                Rectangle { }  // (Copied in.)
+            }
+        }
+
+        LiftedRow {
+            x: Drag.x - root.absolute-position.x - Drag.grab-x;
+            y: Drag.y - root.absolute-position.y - Drag.grab-y;
+            width: folder.row-width;
+            height: row-of.tall;
+            visible: FolderDrag.on;
+            big: Skin.handheld;
+            removing: Drag.removing;
+            chip: FolderView.slots[max(0, Drag.from)];
+            number: FolderDrag.shown(max(0, Drag.from)) + 1;
+        }
+    }
+}
+
+// What the Folder tab opens over the window: on a phone, the library as a sheet from the bottom, for the entry
+// tapped. Over the library's rows, what a slot's keys do on a desktop: the Regular chip, a tag, taking the chip
+// out. Its controls' names begin with `lib.`: while it is open the keys reach nothing else.
+export component FolderOverlay inherits Rectangle {
+    property <length> sheet-height: min(self.height - 72px, 660px);
+    property <length> buttons-height: FolderView.has-tags ? 88px : 40px;
+    arrive := Tween { }
+
+    Rectangle {
+        background: Skin.shade;
+        opacity: arrive.t;
+        TouchArea {
+            clicked => {
+                Nav.activate(Control.lib-close, 0);
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: parent.height - root.sheet-height + (1 - arrive.t) * 24px;
+        height: root.sheet-height;
+        opacity: arrive.t;
+        background: Skin.panel;
+        TouchArea { }
+
+        Rectangle {
+            y: 0;
+            height: 1px;
+            background: Skin.line;
+        }
+
+        // The entry being filled, and what its keys do.
+        ChipRow {
+            x: 8px;
+            y: 8px;
+            width: parent.width - 16px;
+            big: true;
+            chip: FolderView.slots[FolderView.slot];
+            number: FolderView.slot + 1;
+        }
+
+        Button {
+            x: 16px;
+            y: 56px;
+            width: (parent.width - 44px) / 2;
+            enabled: FolderView.has-regular;
+            nav: FolderView.has-regular ? Control.lib-regular : Control.none;
+            text: Skin.upper(Words.regular);
+        }
+
+        Button {
+            x: 16px + (parent.width - 44px) / 2 + 12px;
+            y: 56px;
+            width: (parent.width - 44px) / 2;
+            visible: FolderView.has-tags;
+            enabled: FolderView.has-tags;
+            nav: FolderView.has-tags ? Control.lib-tag : Control.none;
+            text: Skin.upper(Words.tag);
+        }
+
+        Button {
+            x: FolderView.has-tags ? 16px : 16px + (parent.width - 44px) / 2 + 12px;
+            y: FolderView.has-tags ? 104px : 56px;
+            width: (parent.width - 44px) / 2;
+            nav: Control.lib-remove;
+            text: Skin.upper(Words.remove);
+            kind: ButtonKind.ghost;
+            danger: true;
+        }
+
+        LibraryPane {
+            x: 16px;
+            y: 56px + root.buttons-height + 12px;
+            width: parent.width - 32px;
+            height: parent.height - self.y - 8px;
+        }
+    }
+}
+
