@@ -1,0 +1,194 @@
+// A list's rows, and a menu's items.
+
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Audit } from "audit.slint";
+import { Focusable, Nav, NavKind } from "nav.slint";
+import { RowTouch } from "scroll.slint";
+
+// A row's own back: lit under the pointer, and marked where the row is the chosen one and no `Marker` slides over its
+// list.
+export component RowBack inherits Rectangle {
+    in property <bool> chosen;
+    in property <bool> hover;
+    Rectangle {
+        background: root.chosen ? @linear-gradient(90deg, Skin.tint 0%, Skin.clear 85%) : root.hover ? @linear-gradient(90deg, Skin.tint-hover 0%, Skin.clear 85%) : transparent;
+    }
+
+    Rectangle {
+        x: 0;
+        width: 2px;
+        background: root.chosen ? Skin.cursor : transparent;
+    }
+}
+
+// A row of a list: its text, and at its right what goes with it. What the app draws in it goes before the text, which
+// gives it `before`, and at the row's end, `after`. A row tall enough for it takes a long text on two lines.
+export component Row inherits Rectangle {
+    in property <Control> nav;
+    in property <int> nav-index;
+    // It is a stop of the focus's own: else its list is (a `ListView`), and `nav` the list's.
+    in property <bool> alone;
+    in property <string> text;
+    // At its right, muted.
+    in property <string> side;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    // A check at its right.
+    in property <bool> check;
+    // A menu's action: in a button's words. `danger`: in the error red. `dim`: it can't be chosen now, and says so
+    // when it is. `line`: a line over it, the first of a group.
+    in property <bool> menu;
+    in property <bool> danger;
+    in property <bool> dim;
+    in property <bool> line;
+    in property <length> before;
+    in property <length> after;
+    in property <string> family: root.menu ? Skin.display : Skin.body;
+    in property <length> face: root.menu ? 13px : 14px;
+    in property <int> weight: root.menu ? Skin.display-semibold : 600;
+    out property <color> ink: root.dim || !root.enabled ? Skin.dim : root.danger ? Skin.bad : Skin.text;
+    out property <bool> focused: stop.focused;
+    property <bool> tall: root.height > 3 * root.face;
+    height: Skin.row;
+    accessible-role: list-item;
+    accessible-label: root.text;
+    accessible-item-selected: root.chosen;
+    RowBack {
+        chosen: root.chosen;
+        hover: touch.has-hover || stop.has-hover;
+    }
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 1px;
+        visible: root.line;
+        background: Skin.line;
+    }
+
+    Text {
+        x: 12px + root.before;
+        width: max(0px, parent.width - self.x - 12px - root.after - (root.check ? 24px : 0px) - (root.side != "" ? noted.width + 8px : 0px));
+        text: root.text;
+        color: root.ink;
+        font-family: root.family;
+        font-size: root.face;
+        font-weight: root.weight;
+        letter-spacing: root.menu ? Skin.button-tracking : 0px;
+        vertical-alignment: center;
+        wrap: root.tall ? word-wrap : no-wrap;
+        overflow: elide;
+    }
+
+    // (As wide as its words, up to half the row, cut with an ellipsis past that.)
+    noted := Text {
+        x: parent.width - 12px - root.after - (root.check ? 24px : 0px) - self.width;
+        width: min(self.preferred-width, parent.width / 2);
+        visible: root.side != "";
+        text: root.side;
+        color: Skin.muted;
+        font-family: Skin.mono;
+        font-size: 13px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    // (Drawn, as no font has to have one.)
+    Path {
+        x: parent.width - 32px - root.after;
+        width: 16px;
+        height: 16px;
+        visible: root.check;
+        commands: "M 2.5 8.5 L 6.5 12.5 L 13.5 4.5";
+        stroke: Skin.cursor;
+        stroke-width: 2px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+    }
+
+    touch := RowTouch {
+        nav: root.nav;
+        nav-index: root.nav-index;
+        enabled: root.enabled && !root.alone;
+    }
+
+    stop := Focusable {
+        nav: root.alone ? root.nav : Control.none;
+        nav-index: root.nav-index;
+        enabled: root.enabled && root.alone;
+    }
+}
+
+// An item of a menu, 48 tall; or of an app's main one, whose words are larger and take its color as they are lit
+// (`big`). The one the cursor or the pointer is on is lit: its bar grows and its tint sweeps in from the left.
+export component MenuItem inherits Rectangle {
+    in property <string> text;
+    in property <Control> nav;
+    in property <int> nav-index;
+    // What the keys do on it.
+    in property <NavKind> nav-kind;
+    in property <bool> big;
+    in property <bool> danger;
+    in property <length> pad: 16px;
+    // What the app draws at its right has this much of it.
+    in property <length> after;
+    in property <length> face: 14px;
+    in property <length> tracking: 0.9px;
+    out property <bool> on: Nav.shown ? hit.focused : hit.has-hover;
+    property <bool> over: Skin.audit && label.preferred-width > label.width + 0.5px;
+    height: 48px;
+    accessible-role: button;
+    accessible-label: root.text;
+    Rectangle {
+        x: 0;
+        width: root.on ? parent.width : 0px;
+        background: @linear-gradient(90deg, Skin.tint 0%, Skin.clear 100%);
+        opacity: root.on ? 1 : 0;
+        animate width, opacity {
+            duration: Skin.brisk;
+            easing: ease-out;
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        width: 3px;
+        height: root.on ? parent.height : 0px;
+        background: Skin.cursor;
+        animate height {
+            duration: Skin.quick;
+            easing: ease-out;
+        }
+    }
+
+    label := Text {
+        x: root.pad;
+        width: parent.width - self.x - 8px - root.after;
+        text: root.text;
+        color: root.danger ? Skin.bad : (root.on || !root.big ? Skin.text : Skin.muted);
+        font-family: Skin.display;
+        font-size: root.face;
+        font-weight: Skin.display-bold;
+        letter-spacing: root.tracking;
+        vertical-alignment: center;
+        overflow: elide;
+        animate color {
+            duration: Skin.quick;
+        }
+    }
+
+    hit := Focusable {
+        nav: root.nav;
+        nav-index: root.nav-index;
+        kind: root.nav-kind;
+    }
+
+    changed over => {
+        if over {
+            Audit.clipped(root.text);
+        }
+    }
+}

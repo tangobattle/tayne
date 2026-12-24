@@ -1,0 +1,191 @@
+// What the keys and a pad's buttons do now, along the window's foot.
+
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Audit } from "audit.slint";
+import { KeyCap } from "controls.slint";
+import { Nav } from "nav.slint";
+
+// A pad's button in a key hint.
+export enum PadButton {
+    none,
+    // The D-pad or the stick.
+    move,
+    south,
+    east,
+    west,
+    north,
+    shoulders,
+    start,
+    select,
+    // None: the key is what does it, whichever was last used.
+    keyboard,
+}
+
+// A key hint: the key's cap (and a second one), the pad's button, and what they do; `does`, what a click on it does.
+export struct Hint {
+    key: string,
+    key2: string,
+    pad: PadButton,
+    text: string,
+    does: Control,
+}
+
+// One of a face button's four.
+component FaceDot inherits Rectangle {
+    in property <bool> on;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: Skin.muted;
+    background: root.on ? Skin.text : transparent;
+}
+
+// A pad's face button, by its place: the four as a diamond, the one meant filled.
+export component FaceButton inherits Rectangle {
+    in property <PadButton> button;
+    width: 20px;
+    height: 20px;
+    FaceDot {
+        x: 7px;
+        y: 0px;
+        on: root.button == PadButton.north;
+    }
+
+    FaceDot {
+        x: 0px;
+        y: 7px;
+        on: root.button == PadButton.west;
+    }
+
+    FaceDot {
+        x: 14px;
+        y: 7px;
+        on: root.button == PadButton.east;
+    }
+
+    FaceDot {
+        x: 7px;
+        y: 14px;
+        on: root.button == PadButton.south;
+    }
+}
+
+// The D-pad.
+component Dpad inherits Rectangle {
+    width: 18px;
+    height: 18px;
+    Rectangle {
+        x: 6px;
+        width: 6px;
+        border-radius: 1px;
+        background: Skin.muted;
+    }
+
+    Rectangle {
+        y: 6px;
+        height: 6px;
+        border-radius: 1px;
+        background: Skin.muted;
+    }
+}
+
+// One hint: the key's caps or the pad's button, by what was last used, and what it does. (Its parts are all there and
+// sized to nothing where they don't show: an `if` each would be a component each.)
+export component HintView inherits Rectangle {
+    in property <Hint> hint;
+    property <bool> pad: Nav.pad && root.hint.pad != PadButton.keyboard;
+    property <bool> face: root.hint.pad == PadButton.south || root.hint.pad == PadButton.east || root.hint.pad == PadButton.west || root.hint.pad == PadButton.north;
+    property <string> pad-cap: root.hint.pad == PadButton.start ? "START" : (root.hint.pad == PadButton.select ? "SELECT" : (root.hint.pad == PadButton.shoulders ? "L" : ""));
+    property <length> glyph: root.pad && (root.face || root.hint.pad == PadButton.move) ? 25px : 0px;
+    property <bool> shown: root.pad ? root.hint.pad != PadButton.none : root.hint.key != "";
+    width: root.shown ? label.x + label.preferred-width : 0px;
+    FaceButton {
+        x: 0;
+        visible: root.shown && root.pad && root.face;
+        button: root.hint.pad;
+    }
+
+    Dpad {
+        x: 1px;
+        visible: root.shown && root.pad && root.hint.pad == PadButton.move;
+    }
+
+    first := KeyCap {
+        x: root.glyph;
+        text: !root.shown ? "" : (root.pad ? root.pad-cap : root.hint.key);
+    }
+
+    second := KeyCap {
+        x: first.x + first.width + (self.width > 0 ? 5px : 0px);
+        text: !root.shown ? "" : (root.pad ? (root.hint.pad == PadButton.shoulders ? "R" : "") : root.hint.key2);
+    }
+
+    label := Text {
+        x: second.x + second.width + (second.x + second.width > root.glyph ? 5px : 0px);
+        width: self.preferred-width;
+        text: root.shown ? root.hint.text : "";
+        color: touch.has-hover ? Skin.text : Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        enabled: root.shown && root.hint.does != Control.none;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            Nav.activate(root.hint.does, 0);
+        }
+    }
+}
+
+// The footer: the key hints at the left, one short status at the right, which the hints leave its room. A hint that
+// doesn't fit whole isn't shown.
+export component Footer inherits Rectangle {
+    in property <[Hint]> hints;
+    in property <string> status;
+    in property <length> margin: 32px;
+    in property <length> spacing: 24px;
+    property <length> room: self.width - root.margin - 280px;
+    property <bool> over: Skin.audit && self.height > 0 && row.preferred-width + root.margin > root.room;
+    height: 44px;
+    background: Skin.bar;
+    clip: true;
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Skin.line;
+    }
+
+    row := HorizontalLayout {
+        padding-left: root.margin;
+        spacing: root.spacing;
+        alignment: start;
+        for hint in root.hints: HintView {
+            visible: self.x + self.width <= (root.status == "" ? root.width - root.margin : root.room);
+            hint: hint;
+
+            Rectangle { }  // (Copied in, its one use.)
+        }
+    }
+
+    Text {
+        x: parent.width - root.margin - self.width;
+        width: 280px;
+        text: root.status;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    changed over => {
+        if over {
+            Audit.clipped("the footer's key hints");
+        }
+    }
+}

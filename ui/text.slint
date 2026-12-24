@@ -1,0 +1,192 @@
+// The text the screens are set in, by what it is.
+
+import { Skin } from "@app/skin.slint";
+import { Audit } from "audit.slint";
+
+// A label: small capitals (the app sets its text in them), tracked.
+export component Label inherits Text {
+    // (A label hidden isn't cut, whatever room it is left.)
+    property <bool> over: Skin.audit && self.visible && self.preferred-width > self.width + 0.5px;
+    color: Skin.muted;
+    font-family: Skin.display;
+    font-size: 11px;
+    font-weight: Skin.display-semibold;
+    letter-spacing: Skin.label-tracking;
+    vertical-alignment: center;
+    overflow: elide;
+    changed over => {
+        if over {
+            Audit.clipped(self.text);
+        }
+    }
+}
+
+// A dialog's or a menu's heading, or a thing's name over what is said of it.
+export component Heading inherits Text {
+    property <bool> over: Skin.audit && self.preferred-width > self.width + 0.5px;
+    color: Skin.text;
+    font-family: Skin.display;
+    font-size: 20px;
+    font-weight: Skin.display-bold;
+    letter-spacing: Skin.title-tracking * 0.7;
+    vertical-alignment: center;
+    overflow: elide;
+    changed over => {
+        if over {
+            Audit.clipped(self.text);
+        }
+    }
+}
+
+// A line that says what a label can't (what a setting changes, what happens next): 13, muted, wrapped.
+export component Note inherits Text {
+    property <bool> over: Skin.audit && self.preferred-height > self.height + 0.5px;
+    color: Skin.muted;
+    font-family: Skin.body;
+    font-size: 13px;
+    vertical-alignment: center;
+    wrap: word-wrap;
+    changed over => {
+        if over {
+            Audit.clipped(self.text);
+        }
+    }
+}
+
+// A name or a value the app gives (a player, a setting): one line, cut with an ellipsis.
+export component Value inherits Text {
+    color: Skin.text;
+    font-family: Skin.body;
+    font-size: 14px;
+    font-weight: 600;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// A code, a number, a time: fixed-width digits.
+export component Mono inherits Text {
+    color: Skin.text;
+    font-family: Skin.mono;
+    font-size: 13px;
+    font-weight: 700;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// The mark before what says something is wrong: a square of the error red.
+export component ProblemMark inherits Rectangle {
+    width: 5px;
+    height: 5px;
+    background: Skin.bad;
+}
+
+// A reserved line for a message: 16 tall whether it says anything or not, in the error red. What it says fades in.
+// `mark`: it has the problem's mark before it.
+export component Message inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Skin.bad;
+    in property <TextHorizontalAlignment> horizontal-alignment: left;
+    in property <bool> mark;
+    property <length> lead: root.mark ? 9px : 0px;
+    property <bool> centered: root.horizontal-alignment == TextHorizontalAlignment.center;
+    height: 16px;
+    said := Text {
+        x: root.centered ? 0px : root.lead;
+        width: parent.width - (root.centered ? 0px : root.lead);
+        text: root.text;
+        color: root.tone;
+        font-family: Skin.body;
+        font-size: 12px;
+        horizontal-alignment: root.horizontal-alignment;
+        vertical-alignment: center;
+        overflow: elide;
+        opacity: root.text == "" ? 0 : 1;
+        animate opacity {
+            duration: Skin.brisk;
+            easing: ease-out;
+        }
+    }
+
+    // (Before the words wherever they start: at the left, where the middle's start, or where the right's start.)
+    ProblemMark {
+        x: root.centered ? max(0px, (root.width - min(said.preferred-width, root.width)) / 2 - 9px) : root.horizontal-alignment == TextHorizontalAlignment.right ? max(0px, root.width - min(said.preferred-width, said.width) - 9px) : 0px;
+        y: (root.height - 5px) / 2;
+        visible: root.mark && root.text != "";
+    }
+}
+
+// What is wrong with a thing as it stands: the problem's mark, then its words in the error red, at the right of the place
+// it has (which is there when it says nothing: nothing moves when it does), cut with an ellipsis where they don't fit.
+export component ProblemNote inherits Message {
+    mark: true;
+    horizontal-alignment: right;
+}
+
+// Why what was asked of a thing wasn't done, or can't be, at the right in the error red, with no problem's mark. Where
+// there is none, `problem`, what is wrong with it as it stands.
+export component Refusal inherits Rectangle {
+    in property <string> text;
+    in property <string> problem;
+    height: 20px;
+    ProblemNote {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: parent.width;
+        visible: root.text == "";
+        text: root.problem;
+    }
+
+    Text {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: Skin.bad;
+        font-family: Skin.body;
+        font-size: 12px;
+        font-weight: 500;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// A fact of something: what it is, and its value beside it, or under it where it is `stacked`. `wraps`: a value too
+// long for its line goes on under it, the fact as tall as that takes.
+export component Fact inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <color> tone: Skin.text;
+    in property <length> label-width: 108px;
+    in property <bool> stacked;
+    in property <bool> wraps;
+    height: root.stacked ? 32px : root.wraps ? max(20px, said.preferred-height) : 20px;
+    Text {
+        x: 0;
+        y: 0;
+        width: root.stacked ? parent.width : root.label-width;
+        height: root.stacked ? 14px : 20px;
+        text: root.value == "" ? "" : root.label;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: root.stacked ? 12px : 13px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    said := Text {
+        x: root.stacked ? 0px : root.label-width + 12px;
+        y: root.stacked ? 14px : 0px;
+        width: parent.width - self.x;
+        height: root.stacked ? 18px : parent.height;
+        text: root.value;
+        color: root.tone;
+        font-family: Skin.body;
+        font-size: 13px;
+        font-weight: 600;
+        vertical-alignment: center;
+        wrap: root.wraps ? word-wrap : no-wrap;
+        overflow: elide;
+    }
+}

@@ -1,0 +1,234 @@
+// A replay's bar, and the buttons its players held.
+
+import { Skin } from "@app/skin.slint";
+import { Mono } from "text.slint";
+
+// What of the bar the pointer has hold of.
+export enum SeekPart {
+    bar,
+    // The marked range's ends.
+    start,
+    end,
+}
+
+// What the pointer does there.
+export enum SeekAct {
+    // It rests over the bar, or moves over it; it leaves it.
+    hover,
+    leave,
+    press,
+    drag,
+    release,
+}
+
+// Where a replay is, 0 to 1 along it: what has been gone through is lit, what can be jumped to (`ready`) is over what
+// can't yet, and its rounds are ticks. A range marked on it (from `range-start` to `range-end`; one that isn't marked is
+// less than 0, and the range goes to the bar's end there) is a band between two handles, which can be dragged where
+// they are `held` by the app (`grips`). What the pointer does goes to the app (`used`), with where along the bar it is.
+// The pointer over it shows the picture there, once the app has it (`thumb-shown`), above the bar.
+export component SeekBar inherits Rectangle {
+    in property <float> position;
+    in property <float> ready;
+    in property <[float]> marks;
+    in property <float> range-start: -1;
+    in property <float> range-end: -1;
+    in property <bool> grips;
+    in property <bool> previews: true;
+    in property <bool> thumb-shown;
+    in property <image> thumb;
+    in property <string> thumb-time;
+    in property <length> thumb-width: 240px;
+    in property <length> thumb-height: 160px;
+    callback used(SeekPart, SeekAct, float);
+    property <length> at: self.width * clamp(root.position, 0, 1);
+    property <bool> starts: root.range-start >= 0;
+    property <bool> ends: root.range-end >= 0;
+    property <length> from: self.width * clamp(root.range-start, 0, 1);
+    property <length> to: self.width * (root.ends ? min(root.range-end, 1) : 1);
+    property <SeekPart> held;
+    height: 24px;
+    Rectangle {
+        y: 10px;
+        height: 4px;
+        background: Skin.raised;
+    }
+
+    Rectangle {
+        x: 0;
+        y: 10px;
+        width: root.width * clamp(root.ready, 0, 1);
+        height: 4px;
+        background: Skin.line;
+    }
+
+    Rectangle {
+        x: root.from;
+        y: 8px;
+        width: max(0px, root.to - root.from);
+        height: 8px;
+        visible: root.starts || root.ends;
+        background: Skin.warn.with-alpha(0.35);
+    }
+
+    // (What is lit keeps its size, and is cut where the replay is: a glow drawn anew each tick would cost.)
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.at;
+        clip: true;
+        Rectangle {
+            x: 0;
+            y: 10px;
+            width: root.width;
+            height: 4px;
+            background: Skin.cursor;
+            drop-shadow-blur: 8px;
+            drop-shadow-color: Skin.glow;
+        }
+    }
+
+    for mark in root.marks: Rectangle {
+        x: root.width * mark - 1px;
+        y: 4px;
+        width: 2px;
+        height: 16px;
+        background: Skin.text;
+    }
+
+    Rectangle {
+        x: root.at - 4px;
+        y: 2px;
+        width: 8px;
+        height: 20px;
+        background: Skin.text;
+    }
+
+    // (The start's opens to the right, the end's to the left, each its upright on its tick.)
+    Path {
+        x: root.from - 5.5px;
+        y: -2px;
+        width: 10px;
+        height: 28px;
+        visible: root.starts;
+        commands: "M 4 0 H 10 V 3 H 7 V 25 H 10 V 28 H 4 Z";
+        fill: Skin.warn;
+        viewbox-width: 10;
+        viewbox-height: 28;
+    }
+
+    Path {
+        x: root.to - 4.5px;
+        y: -2px;
+        width: 10px;
+        height: 28px;
+        visible: root.ends;
+        commands: "M 0 0 H 6 V 28 H 0 V 25 H 3 V 3 H 0 Z";
+        fill: Skin.warn;
+        viewbox-width: 10;
+        viewbox-height: 28;
+    }
+
+    // (A phone's reaches 10 over and under the bar: 44 tall.)
+    hit := TouchArea {
+        y: Skin.handheld ? -10px : 0px;
+        height: root.height + (Skin.handheld ? 20px : 0px);
+        // (The handle the pointer is on: within 8 of one, the nearer; two at one place, by the side it is on.)
+        property <length> to-start: root.starts ? abs(self.mouse-x - root.from) : 100000px;
+        property <length> to-end: root.ends ? abs(self.mouse-x - root.to) : 100000px;
+        property <SeekPart> grip: !root.grips || min(self.to-start, self.to-end) > 8px ? SeekPart.bar : (self.to-start < self.to-end || (self.to-start == self.to-end && self.mouse-x < root.from)) ? SeekPart.start : SeekPart.end;
+        mouse-cursor: self.grip != SeekPart.bar ? MouseCursor.ew-resize : MouseCursor.default;
+        function place() -> float {
+            return clamp(self.mouse-x / self.width, 0, 1);
+        }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                root.held = self.grip;
+                root.used(root.held, SeekAct.press, self.place());
+            } else if e.button == PointerEventButton.left && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                root.used(root.held, SeekAct.release, self.place());
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.used(root.held, SeekAct.drag, self.place());
+            }
+        }
+        changed has-hover => {
+            root.used(SeekPart.bar, self.has-hover ? SeekAct.hover : SeekAct.leave, self.place());
+        }
+        changed mouse-x => {
+            if self.has-hover {
+                root.used(SeekPart.bar, SeekAct.hover, self.place());
+            }
+        }
+    }
+
+    // The preview, above the bar at the pointer (kept over the bar's length): the battle at the time under it, and that
+    // time under it. (A phone has no pointer over the bar.)
+    Rectangle {
+        property <length> middle: max(self.width / 2, min(hit.mouse-x, root.width - self.width / 2));
+        x: self.middle - self.width / 2;
+        y: -self.height - 12px;
+        width: root.thumb-width + 2px;
+        height: root.thumb-height + 28px;
+        visible: root.previews && hit.has-hover && !Skin.handheld;
+        background: Skin.panel;
+        border-width: 1px;
+        border-color: Skin.line;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000080;
+        Rectangle {
+            x: 1px;
+            y: 1px;
+            width: root.thumb-width;
+            height: root.thumb-height;
+            background: Skin.inset;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                visible: root.thumb-shown;
+                source: root.thumb;
+                image-fit: fill;
+            }
+        }
+
+        Mono {
+            x: 0;
+            y: root.thumb-height + 1px;
+            width: parent.width;
+            height: 26px;
+            text: root.thumb-time;
+            font-size: 12px;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// A button of an input display: lit in its side's color while it is held.
+export component InputKey inherits Rectangle {
+    in property <bool> lit;
+    in property <string> text;
+    in property <color> tone: Skin.cursor;
+    in property <length> round;
+    in property <length> face: 11px;
+    // What the app draws in it takes this ink.
+    out property <color> ink: root.lit ? Skin.inset : Skin.dim;
+    width: 16px;
+    height: 16px;
+    Rectangle {
+        background: root.lit ? root.tone : Skin.inset;
+        border-width: 1px;
+        border-color: root.lit ? root.tone : Skin.line;
+        border-radius: root.round;
+    }
+
+    Text {
+        text: root.text;
+        color: root.ink;
+        font-family: Skin.mono;
+        font-size: root.face;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

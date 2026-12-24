@@ -1,11 +1,12 @@
-// The controls that are drawn: a button, a value stepped between two arrows, a level, a choice from a list, and a key's
-// cap. Each app gives them their colors, faces and sizes (`Skin`), and what is its own over them.
+// The controls that are drawn: buttons, a value stepped between two arrows, a level, a choice from a list, a check's
+// box, and a key's cap. Each app gives them their colors, faces and sizes (`Skin`), and what is its own over them.
 
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
+import { Audit } from "audit.slint";
 import { Nav, NavKind, Focusable } from "nav.slint";
 import { Pulse, Tween } from "motion.slint";
-import { ArrowDown, ArrowLeft, ArrowRight, Cut } from "shapes.slint";
+import { ArrowDown, ArrowLeft, ArrowRight, Cut, Glyphs } from "shapes.slint";
 import { Reach } from "field.slint";
 
 export enum ButtonKind {
@@ -34,15 +35,22 @@ export component Button inherits Rectangle {
     in property <bool> enabled: true;
     // Its text in the error red, whatever its kind.
     in property <bool> danger: root.kind == ButtonKind.danger;
-    // The text's size and tracking, the least room at each side of it, and the least width.
-    in property <length> face: 14px;
+    // Its size: 40 tall; `big`, 52; `compact`, a tool inside a panel or a bar, 32 and as wide as its words (an upright
+    // phone's is the standard 40, to be tapped).
+    in property <bool> big;
+    in property <bool> compact;
+    // Its right side square, uncut: the left half of a split button, whose arrow beside it has the cut.
+    in property <bool> square;
+    property <bool> small: root.compact && !Skin.upright;
+    // The text's size and tracking, the least room at each side of it, and the least width (a square's, with no text).
+    in property <length> face: root.big ? 16px : root.small ? 12px : 13px;
     in property <length> tracking: Skin.button-tracking;
-    in property <length> pad: 18px;
-    in property <length> least;
+    in property <length> pad: root.small ? 12px : 16px;
+    in property <length> least: root.small ? 32px : root.text == "" ? 40px : 120px;
     in property <length> before;
     in property <length> after;
     // Its corner's cut.
-    in property <length> notch: 9px;
+    in property <length> notch: root.square ? 0px : root.small ? 7px : 9px;
     out property <bool> focused: hit.focused;
     out property <bool> hovered: hit.has-hover;
     out property <color> ink: !root.enabled ? Skin.dim : root.kind == ButtonKind.main ? Skin.action-ink : root.danger ? Skin.bad : root.kind == ButtonKind.text && !hit.has-hover && !hit.focused ? Skin.muted : Skin.text;
@@ -60,7 +68,8 @@ export component Button inherits Rectangle {
     property <length> dip: press.v > 0.4 ? 1px : 0px;
     // The main action's sheen: a band of light across it every few seconds.
     property <float> sheen: Skin.idle-motion && root.kind == ButtonKind.main && root.enabled ? clamp(mod(animation-tick(), 3.6s) / 0.9s, 0, 1) : 0;
-    height: 40px;
+    property <bool> over: Skin.audit && root.cut;
+    height: root.big ? 52px : root.small ? 32px : 40px;
     width: root.natural-width;
     accessible-role: button;
     accessible-label: root.label;
@@ -145,6 +154,46 @@ export component Button inherits Rectangle {
             root.presses += 1;
         }
     }
+    changed over => {
+        if over {
+            Audit.clipped(root.text);
+        }
+    }
+}
+
+// A small word that is a control, on a line that was there: muted, the cursor's color under the pointer; `enabled` off,
+// dim, and the focus and the pointer pass it by. Its word is `pad` in from each side of it; it takes a little more than
+// its line (a phone's more, to be tapped), and nothing moves for it.
+export component WordButton inherits Rectangle {
+    in property <string> text;
+    in property <Control> nav;
+    in property <int> nav-index;
+    in property <bool> enabled: true;
+    out property <length> pad: 6px;
+    property <length> reach: Skin.handheld ? 6px : 2px;
+    height: 16px;
+    width: word.preferred-width + 2 * root.pad;
+    word := Text {
+        x: root.pad;
+        width: self.preferred-width;
+        text: root.text;
+        color: !root.enabled ? Skin.dim : hit.has-hover ? Skin.cursor : Skin.muted;
+        font-family: Skin.display;
+        font-size: 10px;
+        font-weight: Skin.display-bold;
+        letter-spacing: 0.8px;
+        vertical-alignment: center;
+    }
+
+    hit := Focusable {
+        x: 0;
+        y: -root.reach;
+        width: root.width;
+        height: root.height + 2 * root.reach;
+        nav: root.nav;
+        nav-index: root.nav-index;
+        enabled: root.enabled;
+    }
 }
 
 // A value between two arrows: taken (Enter), Left and Right change it. The value's box has one width
@@ -182,11 +231,12 @@ export component Stepper inherits Rectangle {
     property <bool> one-line: at-size.preferred-width <= root.value-width + 0.5px;
     property <bool> two-lines: !root.one-line && wrapped.preferred-height <= root.height;
     out property <bool> cut: !root.one-line && !root.two-lines;
+    property <bool> over: Skin.audit && root.cut;
     // (The value before, as it was drawn: it slides out so.)
     property <length> old-size: root.face;
     property <bool> old-two-lines;
     // (How far a phone's arrows take a tap past them, up and down: to 44 tall.)
-    property <length> reach: Skin.reaches ? max(0px, (44px - root.height) / 2) : 0px;
+    property <length> reach: Skin.handheld ? max(0px, (44px - root.height) / 2) : 0px;
     height: 36px;
     width: root.value-width + 72px;
     horizontal-stretch: 0;
@@ -244,9 +294,9 @@ export component Stepper inherits Rectangle {
         // (A phone's reaches past the arrow's box to 44 by 44: 8 out, 4 into the gap by the value.)
         left := TouchArea {
             mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-            x: Skin.reaches ? -8px : 0px;
+            x: Skin.handheld ? -8px : 0px;
             y: -root.reach;
-            width: Skin.reaches ? 44px : parent.width;
+            width: Skin.handheld ? 44px : parent.width;
             height: parent.height + 2 * root.reach;
             enabled: root.enabled;
             clicked => {
@@ -304,9 +354,9 @@ export component Stepper inherits Rectangle {
 
         right := TouchArea {
             mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-            x: Skin.reaches ? -4px : 0px;
+            x: Skin.handheld ? -4px : 0px;
             y: -root.reach;
-            width: Skin.reaches ? 44px : parent.width;
+            width: Skin.handheld ? 44px : parent.width;
             height: parent.height + 2 * root.reach;
             enabled: root.enabled;
             clicked => {
@@ -332,6 +382,11 @@ export component Stepper inherits Rectangle {
         root.last-two-lines = root.two-lines;
         root.dir = Nav.step-dir;
         root.changes += 1;
+    }
+    changed over => {
+        if over {
+            Audit.clipped(root.value);
+        }
     }
 }
 
@@ -404,9 +459,9 @@ export component Slider inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
         x: 0;
-        y: Skin.reaches ? -2px : 0px;
+        y: Skin.handheld ? -2px : 0px;
         width: root.track;
-        height: root.height + (Skin.reaches ? 4px : 0px);
+        height: root.height + (Skin.handheld ? 4px : 0px);
         function set() {
             Nav.choose(root.nav, root.nav-index, round(clamp(self.mouse-x / self.width, 0, 1) * root.maximum));
         }
@@ -494,18 +549,17 @@ export component Select inherits Rectangle {
     }
 }
 
-// A key's cap. (With nothing in it it is nothing, and takes no room.)
+// A key's cap: its name, or, for an arrow, a pad's direction or a Mac's command key, that drawn (`Glyphs`). (With
+// nothing in it it is nothing, and takes no room.)
 export component KeyCap inherits Rectangle {
     in property <string> text;
-    // What the app draws in it in place of text is this wide.
-    in property <length> drawn;
-    property <bool> shown: root.text != "" || root.drawn > 0;
+    property <int> glyphs: Glyphs.count(root.text);
     height: 22px;
-    width: !root.shown ? 0px : max(22px, (root.drawn > 0 ? root.drawn : word.preferred-width) + 12px);
+    width: root.text == "" ? 0px : max(22px, (root.glyphs > 0 ? root.glyphs * 13px : word.preferred-width) + 12px);
     horizontal-stretch: 0;
     vertical-stretch: 0;
     Rectangle {
-        border-width: root.shown ? 1px : 0px;
+        border-width: root.text == "" ? 0px : 1px;
         border-color: Skin.line;
         border-radius: 2px;
     }
@@ -519,7 +573,7 @@ export component KeyCap inherits Rectangle {
     }
 
     word := Text {
-        visible: root.drawn == 0;
+        visible: root.glyphs == 0;
         text: root.text;
         color: Skin.text;
         font-family: Skin.mono;
@@ -527,5 +581,168 @@ export component KeyCap inherits Rectangle {
         font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
+    }
+
+    Path {
+        width: root.glyphs * 13px;
+        height: 13px;
+        visible: root.glyphs > 0;
+        commands: Glyphs.lines(root.text);
+        stroke: Skin.text;
+        stroke-width: 1.4px;
+        viewbox-width: max(1, root.glyphs) * 24;
+        viewbox-height: 24;
+    }
+
+    Path {
+        width: root.glyphs * 13px;
+        height: 13px;
+        visible: root.glyphs > 0;
+        commands: Glyphs.solid(root.text);
+        fill: Skin.text;
+        viewbox-width: max(1, root.glyphs) * 24;
+        viewbox-height: 24;
+    }
+}
+
+// A square button with a drawn sign in place of a word: `icon`, a path in a box of 16, or `picture`, one to color. It
+// presses as a `Button` does, and is of the same kinds: with no fill (`ghost`) it is its sign alone, muted.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <image> picture;
+    // How large the picture is.
+    in property <length> face: 18px;
+    // What it is called.
+    in property <string> label;
+    in property <Control> nav;
+    in property <int> nav-index;
+    in property <ButtonKind> kind;
+    in property <bool> enabled: true;
+    // What it shows is on: its edge in the cursor's color, or, where it has none, its sign.
+    in property <bool> lit;
+    // A count over its top right corner, or nothing.
+    in property <string> badge;
+    out property <bool> focused: hit.focused;
+    out property <bool> hovered: hit.has-hover;
+    property <bool> bare: root.kind == ButtonKind.ghost || root.kind == ButtonKind.text;
+    property <color> ink: !root.enabled ? Skin.dim : root.kind == ButtonKind.main ? Skin.action-ink : root.kind == ButtonKind.danger ? Skin.bad : !root.bare ? Skin.text : root.lit ? Skin.cursor : hit.has-hover ? Skin.text : Skin.muted;
+    property <int> presses;
+    property <int> key-press: Nav.press-seq;
+    property <bool> down: hit.pressed || reach.pressed;
+    property <length> dip: press.v > 0.4 ? 1px : 0px;
+    width: 40px;
+    height: Skin.handheld ? 44px : 40px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    press := Pulse {
+        seq: root.presses;
+    }
+
+    Cut {
+        y: root.dip;
+        cut: 7px;
+        background: root.bare ? (hit.has-hover && root.enabled ? Skin.tint : transparent) : !root.enabled ? transparent : root.kind == ButtonKind.main ? (hit.has-hover ? Skin.action-hover : Skin.action) : (hit.has-hover ? Skin.raised-hover : Skin.raised);
+        line: root.bare ? transparent : !root.enabled ? Skin.dim : root.kind == ButtonKind.main ? Skin.action : (root.lit ? Skin.cursor : Skin.line);
+    }
+
+    Cut {
+        y: root.dip;
+        cut: 7px;
+        background: #ffffff;
+        line: transparent;
+        opacity: press.v * 0.38;
+    }
+
+    Path {
+        y: (parent.height - self.height) / 2 + root.dip;
+        width: 16px;
+        height: 16px;
+        commands: root.icon;
+        fill: root.ink;
+        viewbox-width: 16;
+        viewbox-height: 16;
+    }
+
+    Image {
+        y: (parent.height - self.height) / 2 + root.dip;
+        width: root.face;
+        height: root.face;
+        source: root.picture;
+        colorize: root.ink;
+    }
+
+    Rectangle {
+        x: parent.width - self.width + 6px;
+        y: -6px;
+        width: max(18px, badge-text.preferred-width + 8px);
+        height: 18px;
+        visible: root.badge != "";
+        background: Skin.cursor;
+        badge-text := Text {
+            text: root.badge;
+            color: Skin.action-ink;
+            font-family: Skin.mono;
+            font-size: 11px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // (A phone's tap reaches past it to 44 by 44.)
+    reach := Reach {
+        box-width: root.width;
+        box-height: root.height;
+        enabled: root.enabled;
+        nav: root.nav;
+        nav-index: root.nav-index;
+    }
+
+    hit := Focusable {
+        nav: root.nav;
+        nav-index: root.nav-index;
+        enabled: root.enabled;
+    }
+
+    changed key-press => {
+        if hit.focused {
+            root.presses += 1;
+        }
+    }
+    changed down => {
+        if root.down {
+            root.presses += 1;
+        }
+    }
+}
+
+// A check's box: checked, or empty; dashed where something else holds it unchecked (`inherited`).
+export component CheckBox inherits Rectangle {
+    in property <bool> on;
+    in property <bool> inherited;
+    width: 16px;
+    height: 16px;
+    background: root.on ? Skin.cursor : root.inherited ? transparent : Skin.inset;
+    border-width: root.inherited ? 0px : 1px;
+    border-color: root.on ? Skin.cursor : Skin.line;
+    Path {
+        width: 10px;
+        height: 8px;
+        visible: root.on;
+        stroke: Skin.action-ink;
+        stroke-width: 2px;
+        commands: "M 1 4 L 3.75 6.75 L 9 1.25";
+    }
+
+    // (The dashes: three along each side.)
+    for d in (root.inherited ? 12 : 0): Rectangle {
+        property <int> side: floor(d / 3);
+        property <length> along: Math.mod(d, 3) * 6px;
+        x: self.side == 0 ? self.along : self.side == 1 ? self.along : self.side == 2 ? 0px : root.width - 1px;
+        y: self.side == 0 ? 0px : self.side == 1 ? root.height - 1px : self.along;
+        width: self.side < 2 ? 4px : 1px;
+        height: self.side < 2 ? 1px : 4px;
+        background: Skin.dim;
     }
 }

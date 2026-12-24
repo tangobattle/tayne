@@ -5,7 +5,7 @@ import { Skin } from "@app/skin.slint";
 import { Nav, NavKind, Focusable } from "nav.slint";
 
 // The room round a control drawn smaller than a finger: it takes a press past the box, 44 by 44 at least, where
-// `Skin.reaches`, and is a press on the control `nav` as on its `Focusable`. Given the box's size, it is around it.
+// `Skin.handheld`, and is a press on the control `nav` as on its `Focusable`. Given the box's size, it is around it.
 // Placed before the control's `Focusable`, which keeps the box's own presses and the cursor's place.
 export component Reach inherits TouchArea {
     mouse-cursor: self.enabled && root.nav != Control.none ? MouseCursor.pointer : MouseCursor.default;
@@ -13,8 +13,8 @@ export component Reach inherits TouchArea {
     in property <int> nav-index;
     in property <length> box-width;
     in property <length> box-height;
-    property <length> reach-x: Skin.reaches ? max(0px, (44px - root.box-width) / 2) : 0px;
-    property <length> reach-y: Skin.reaches ? max(0px, (44px - root.box-height) / 2) : 0px;
+    property <length> reach-x: Skin.handheld ? max(0px, (44px - root.box-width) / 2) : 0px;
+    property <length> reach-y: Skin.handheld ? max(0px, (44px - root.box-height) / 2) : 0px;
     x: -root.reach-x;
     y: -root.reach-y;
     width: root.box-width + 2 * root.reach-x;

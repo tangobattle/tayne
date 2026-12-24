@@ -1,0 +1,229 @@
+// How a match's connection does: its corner, and the panel that opens over it. The figures' names and their words are
+// the app's.
+
+import { Skin } from "@app/skin.slint";
+import { Tween } from "motion.slint";
+import { Cut } from "shapes.slint";
+import { Label, Mono } from "text.slint";
+
+// The connection's four bars: how many are lit (0 to 4), good, then a warning, then bad as the link worsens.
+export component Bars inherits Rectangle {
+    in property <int> level: 4;
+    property <color> tone: root.level >= 3 ? Skin.good : root.level == 2 ? Skin.warn : Skin.bad;
+    width: 22px;
+    height: 14px;
+    Rectangle {
+        x: 0;
+        y: 9px;
+        width: 4px;
+        height: 5px;
+        background: root.level >= 1 ? root.tone : Skin.dim;
+    }
+
+    Rectangle {
+        x: 6px;
+        y: 6px;
+        width: 4px;
+        height: 8px;
+        background: root.level >= 2 ? root.tone : Skin.dim;
+    }
+
+    Rectangle {
+        x: 12px;
+        y: 3px;
+        width: 4px;
+        height: 11px;
+        background: root.level >= 3 ? root.tone : Skin.dim;
+    }
+
+    Rectangle {
+        x: 18px;
+        y: 0;
+        width: 4px;
+        height: 14px;
+        background: root.level >= 4 ? root.tone : Skin.dim;
+    }
+}
+
+// The connection's quality, in a corner for the whole match: four bars and the round trip; or, the link `down`, what
+// the app says of that in place of both. A click opens the panel over it, and another closes it (`toggled`).
+export component Connection inherits Rectangle {
+    in property <int> level;
+    in property <string> text;
+    in property <bool> down;
+    // The longest thing it says: it keeps the width for it.
+    in property <string> longest;
+    in property <bool> open;
+    callback toggled();
+    width: max(132px, measured.preferred-width + 28px);
+    height: 30px;
+    Rectangle {
+        background: Skin.shade;
+        border-width: 1px;
+        border-color: root.open || hit.has-hover ? Skin.cursor : Skin.line;
+    }
+
+    measured := Text {
+        visible: false;
+        text: root.longest;
+        font-family: Skin.body;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    Bars {
+        x: 12px;
+        visible: !root.down;
+        level: root.level;
+    }
+
+    Mono {
+        x: root.down ? 12px : 42px;
+        width: parent.width - self.x - 12px;
+        text: root.text;
+        color: root.down ? Skin.bad : Skin.text;
+        font-family: root.down ? Skin.body : Skin.mono;
+        horizontal-alignment: right;
+    }
+
+    // (On a phone what is tapped is 44 tall: the corner's touch reaches past its box.)
+    hit := TouchArea {
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        y: Skin.handheld ? -7px : 0;
+        height: Skin.handheld ? 44px : parent.height;
+        clicked => {
+            root.toggled();
+        }
+    }
+}
+
+// One of the panel's figures: its name at the left and its value at the right, in fixed-width digits, in a tone where
+// it says the link is doing badly.
+export component LinkRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <color> tone: Skin.text;
+    height: 20px;
+    Label {
+        x: 0;
+        width: max(0px, parent.width - figure.width - 8px);
+        height: parent.height;
+        text: root.label;
+    }
+
+    figure := Mono {
+        x: parent.width - self.width;
+        width: min(self.preferred-width, parent.width * 0.65);
+        height: parent.height;
+        text: root.value;
+        color: root.tone;
+        horizontal-alignment: right;
+    }
+}
+
+// The panel, live: the round trip's last ten seconds as a graph (`graph` and `graph-area`, paths in a box of 99 by 100;
+// `graph-top`, what its top is), then the figures, put inside it: from `top` down, in two columns `column` wide at 12
+// from its edges. It fades and rises in. The match goes on under it: it takes no keys, and a click on it is no click on
+// the match (`pressed`).
+export component LinkPanel inherits Rectangle {
+    in property <string> title;
+    in property <int> level;
+    in property <string> graph;
+    in property <string> graph-area;
+    in property <string> graph-top;
+    // How tall its figures are.
+    in property <length> figures;
+    callback pressed();
+    out property <length> top: 98px;
+    out property <length> column: (self.width - 24px - 16px) / 2;
+    // The round trip's tone, as the bars'.
+    out property <color> tone: root.level >= 3 ? Skin.good : root.level == 2 ? Skin.warn : Skin.bad;
+    // A figure's, by how far from fine it is: past the first bound a warning, past the second bad.
+    pure public function judge(value: float, fine: float, poor: float) -> color {
+        return value <= fine ? Skin.text : value <= poor ? Skin.warn : Skin.bad;
+    }
+    height: root.top + root.figures + 12px;
+    arrive := Tween {
+        duration: Skin.brisk;
+    }
+
+    Rectangle {
+        x: 0;
+        y: (1 - arrive.t) * 8px;
+        opacity: arrive.t;
+        Cut { }
+
+        TouchArea {
+            clicked => {
+                root.pressed();
+            }
+        }
+
+        Label {
+            x: 12px;
+            y: 10px;
+            width: parent.width - 24px - 34px;
+            height: 20px;
+            text: root.title;
+            color: Skin.text;
+        }
+
+        Bars {
+            x: parent.width - 12px - self.width;
+            y: 13px;
+            level: root.level;
+        }
+
+        // The graph: the round trip at its top, and a line across at half of it.
+        Rectangle {
+            x: 12px;
+            y: 38px;
+            width: parent.width - 24px;
+            height: 52px;
+            background: Skin.inset;
+            Rectangle {
+                x: 0;
+                y: parent.height / 2;
+                height: 1px;
+                background: Skin.line;
+            }
+
+            Path {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                commands: root.graph-area;
+                fill: root.tone.with-alpha(0.18);
+                viewbox-width: 99;
+                viewbox-height: 100;
+                fit: fill;
+            }
+
+            Path {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                commands: root.graph;
+                stroke: root.tone;
+                stroke-width: 1.5px;
+                viewbox-width: 99;
+                viewbox-height: 100;
+                fit: fill;
+            }
+
+            Mono {
+                x: 4px;
+                y: 2px;
+                width: parent.width - 8px;
+                height: 14px;
+                text: root.graph-top;
+                color: Skin.muted;
+                font-size: 10px;
+            }
+        }
+
+        @children
+    }
+}

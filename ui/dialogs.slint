@@ -1,0 +1,258 @@
+// What opens over a screen: a dialog, a menu, a list to pick from, a phone's sheet.
+
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Footer, Hint } from "hints.slint";
+import { Nav } from "nav.slint";
+import { Shake, Tween } from "motion.slint";
+import { Cut } from "shapes.slint";
+import { Heading, Note } from "text.slint";
+
+// The shade over the screen under what is over it, to the window's edges: past the bars and the notch a phone's screens
+// are clear of. It fades in.
+export component Shade inherits Rectangle {
+    in property <brush> fill: Skin.shade;
+    arrive := Tween {
+        duration: Skin.brisk;
+    }
+
+    Rectangle {
+        x: -Nav.safe-left;
+        y: -Nav.safe-top;
+        width: root.width + Nav.safe-left + Nav.safe-right;
+        height: root.height + Nav.safe-top + Nav.safe-bottom;
+        background: root.fill;
+        opacity: arrive.t;
+    }
+}
+
+// The short accent at the top left of what opens, which draws as it arrives.
+component Accent inherits Rectangle {
+    x: 0;
+    y: 0;
+    height: 2px;
+    background: @linear-gradient(90deg, Skin.cursor 0%, Skin.clear 100%);
+}
+
+// A dialog's frame: the shade over the screen, and a panel with its title and what is put inside it, in an area
+// `inner-width` wide and `content-height` tall (asked for, not measured). The shade fades in as the panel grows from
+// 96%; a failure's shakes once.
+//
+// Its controls' names share a prefix, which the app opens as a scope while the dialog shows: the keys reach nothing
+// else.
+export component DialogFrame inherits Rectangle {
+    in property <string> title;
+    in property <color> tone: Skin.text;
+    in property <length> panel-width: 540px;
+    // It is no wider than this, whatever it asks for.
+    in property <length> most: 100000px;
+    in property <length> content-height;
+    in property <bool> shake;
+    out property <length> inner-width: panel.width - 48px;
+    // The title takes the lines it needs (a failure's is a sentence, and a phone's dialog is narrow): one line
+    // is 26 tall.
+    property <length> title-height: heading.preferred-height > 36px ? heading.preferred-height : 26px;
+    arrive := Tween {
+        duration: Skin.brisk;
+    }
+
+    swing := Shake {
+        reach: 6px;
+        at-start: root.shake;
+    }
+
+    Shade { }
+
+    TouchArea { }
+
+    panel := Rectangle {
+        x: (parent.width - self.width) / 2 + swing.dx;
+        width: min(parent.width - 32px, root.panel-width, root.most);
+        height: 24px + root.title-height + 12px + root.content-height + 24px;
+        opacity: arrive.t;
+        transform-scale: 0.96 + 0.04 * arrive.t;
+        Cut {
+            cut: 18px;
+        }
+
+        Accent {
+            width: 72px * arrive.t;
+        }
+
+        heading := Text {
+            x: 24px;
+            y: 24px;
+            width: parent.width - 48px;
+            height: root.title-height;
+            text: root.title;
+            color: root.tone;
+            font-family: Skin.display;
+            font-size: 20px;
+            font-weight: Skin.display-bold;
+            letter-spacing: Skin.title-tracking * 0.7;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+
+        Rectangle {
+            x: 24px;
+            y: 36px + root.title-height;
+            width: parent.width - 48px;
+            height: root.content-height;
+            @children
+        }
+    }
+}
+
+// A menu over a battle or a replay: a panel with its title, a note under that, and what is put inside it, in the
+// middle; or, `side`, along the left, the screen seen past it. `compact`: where there is little height. Given `hints`, the
+// footer is along the window's bottom under it, `foot` tall. The shade fades in as the panel slides in from the left.
+export component MenuFrame inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+    in property <bool> side;
+    in property <bool> compact;
+    in property <length> panel-width: root.side ? (root.compact ? 400px : 500px) : 340px;
+    in property <length> margin: 32px;
+    in property <length> content-height;
+    in property <[Hint]> hints;
+    in property <length> foot;
+    // (An upright phone's side panel covers its width: the shade is even.)
+    in property <bool> even: !root.side;
+    property <length> pad: root.compact ? 16px : 24px;
+    property <length> edge: root.compact ? 8px : 24px;
+    property <length> head: root.compact ? (root.note == "" ? 40px : 58px) : (root.note == "" ? 56px : 76px);
+    out property <length> inner-width: panel.width - 2 * root.pad;
+    out property <length> inner-height: panel.height - 2 * root.pad - root.head;
+    arrive := Tween { }
+
+    Shade {
+        fill: root.even ? Skin.shade : @linear-gradient(90deg, Skin.shade 0%, Skin.shade 46%, Skin.shade.with-alpha(0) 74%);
+    }
+
+    TouchArea { }
+
+    panel := Rectangle {
+        x: (root.side ? root.margin : (parent.width - self.width) / 2) - (1 - arrive.t) * 40px;
+        y: root.side ? root.edge : (parent.height - root.foot - self.height) / 2;
+        width: min(parent.width - 2 * root.margin, root.panel-width);
+        height: root.side ? parent.height - root.foot - 2 * root.edge : min(parent.height - root.foot - 2 * root.edge, root.head + root.content-height + 2 * root.pad);
+        opacity: arrive.t;
+        Cut {
+            cut: 18px;
+        }
+
+        Accent {
+            width: 72px * arrive.t;
+        }
+
+        Heading {
+            x: root.pad;
+            y: root.pad;
+            width: parent.width - 2 * root.pad;
+            height: root.compact ? 28px : 36px;
+            text: root.title;
+            font-size: root.compact ? 20px : 28px;
+        }
+
+        Note {
+            x: root.pad;
+            y: root.pad + (root.compact ? 28px : 36px);
+            width: parent.width - 2 * root.pad;
+            height: 22px;
+            text: root.note;
+            wrap: no-wrap;
+            overflow: elide;
+        }
+
+        Rectangle {
+            x: root.pad;
+            y: root.pad + root.head;
+            width: parent.width - 2 * root.pad;
+            height: parent.height - 2 * root.pad - root.head;
+            @children
+        }
+    }
+
+    // (Shown or not: an `if` would be a component of its own.)
+    Footer {
+        y: root.height - self.height;
+        height: root.foot;
+        visible: root.hints.length > 0;
+        opacity: arrive.t;
+        hints: root.hints;
+    }
+}
+
+// What a select opens: its choices, put inside it, in a box at `at-x`, `at-y`; or, `rises`, along the bottom over a
+// shade, as a phone has it. It drops into place as it opens, and a click beside it closes it (`close`).
+export component Popup inherits Rectangle {
+    in property <Control> close;
+    in property <bool> rises;
+    in property <length> at-x;
+    in property <length> at-y;
+    in property <length> box-width;
+    in property <length> box-height;
+    arrive := Tween {
+        duration: Skin.quick;
+    }
+
+    TouchArea {
+        clicked => {
+            Nav.activate(root.close, 0);
+        }
+    }
+
+    Shade {
+        visible: root.rises;
+    }
+
+    Rectangle {
+        x: root.at-x;
+        y: root.rises ? parent.height - self.height + (1 - arrive.t) * 24px : root.at-y - (1 - arrive.t) * 6px;
+        width: root.box-width;
+        height: root.box-height;
+        opacity: arrive.t;
+        background: Skin.panel;
+        border-width: 1px;
+        border-color: Skin.line;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #000000a0;
+        // (Nothing under it hears a click on its edge.)
+        TouchArea { }
+
+        @children
+    }
+}
+
+// A phone's sheet: a panel from the bottom, `tall` high, with what is put inside it. A click over it closes it
+// (`close`).
+export component Sheet inherits Rectangle {
+    in property <Control> close;
+    in property <length> tall;
+    arrive := Tween {
+        duration: Skin.quick;
+    }
+
+    TouchArea {
+        clicked => {
+            Nav.activate(root.close, 0);
+        }
+    }
+
+    Shade { }
+
+    Rectangle {
+        x: 0;
+        y: parent.height - self.height + (1 - arrive.t) * 24px;
+        height: root.tall;
+        opacity: arrive.t;
+        background: Skin.panel;
+        border-width: 1px;
+        border-color: Skin.line;
+        // (A click on it isn't one beside it.)
+        TouchArea { }
+
+        @children
+    }
+}

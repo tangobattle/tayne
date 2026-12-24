@@ -1,0 +1,77 @@
+// A row on its way to another place in its list.
+
+import { Skin } from "@app/skin.slint";
+import { Label } from "text.slint";
+
+// The row being dragged, under the pointer: lifted (a little larger, raised, with a shadow and a line in the cursor's
+// color) round the row put inside it. Where letting go would take it out (`removing`), its line is in the error color
+// and it fades back.
+export component Lifted inherits Rectangle {
+    in property <bool> removing;
+    Rectangle {
+        transform-scale: 1.03;
+        background: Skin.raised;
+        border-width: 1px;
+        border-color: root.removing ? Skin.bad : Skin.cursor;
+        drop-shadow-blur: 10px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000090;
+        opacity: root.removing ? 0.6 : 1;
+        animate opacity, border-color {
+            duration: Skin.quick;
+            easing: ease-out;
+        }
+        @children
+    }
+}
+
+// Where the row being dragged would land: a gap, outlined in the cursor's color.
+export component DropGap inherits Rectangle {
+    Rectangle {
+        background: Skin.tint;
+        border-width: 1px;
+        border-color: Skin.cursor.with-alpha(0.6);
+    }
+}
+
+// Over what a dragged row would be taken out to while letting go of it there would do that: what is under it fades back
+// under the ground, its edge and a faint wash in the error color, and a line in its middle says so. It takes no clicks.
+export component RemoveTarget inherits Rectangle {
+    in property <bool> shown;
+    in property <string> text;
+    Rectangle {
+        x: 0;
+        y: 0;
+        opacity: root.shown ? 1 : 0;
+        animate opacity {
+            duration: Skin.quick;
+            easing: ease-out;
+        }
+        background: Skin.ground-foot.with-alpha(0.7);
+        Rectangle {
+            x: 0;
+            y: 0;
+            background: Skin.bad.with-alpha(0.06);
+            border-width: 1px;
+            border-color: Skin.bad.with-alpha(0.7);
+        }
+
+        // (Its line on a band of the ground, so the rows under it don't run through the words.)
+        Rectangle {
+            x: 1px;
+            y: (parent.height - self.height) / 2;
+            width: parent.width - 2px;
+            height: 36px;
+            background: Skin.ground-foot.with-alpha(0.9);
+            Label {
+                x: 12px;
+                y: 8px;
+                width: parent.width - 24px;
+                height: 20px;
+                text: root.text;
+                color: Skin.bad;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}

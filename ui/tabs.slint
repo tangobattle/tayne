@@ -1,0 +1,178 @@
+// A row of tabs over what they switch.
+
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Audit } from "audit.slint";
+import { Focusable } from "nav.slint";
+import { ProblemMark } from "text.slint";
+
+// A tab of a `TabBar`: its word, whether it can be gone to (one that can't stays in its place, greyed), and whether
+// something in it is wrong (a mark in the error red by its word) or going on (one in the main action's color).
+export struct Tab {
+    text: string,
+    enabled: bool,
+    flagged: bool,
+    live: bool,
+}
+
+// One tab.
+component TabItem inherits Rectangle {
+    in property <Control> nav;
+    in property <int> nav-index;
+    in property <Tab> tab;
+    in property <bool> chosen;
+    in property <bool> upper;
+    in property <length> face;
+    in property <length> pad;
+    property <bool> over: Skin.audit && label.preferred-width > label.width + 0.5px;
+    width: label.preferred-width + 2 * root.pad;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.tab.text;
+    accessible-enabled: root.tab.enabled;
+    accessible-item-selected: root.chosen;
+    label := Text {
+        text: root.upper ? Skin.upper(root.tab.text) : root.tab.text;
+        color: !root.tab.enabled ? Skin.dim : (root.chosen ? Skin.text : Skin.muted);
+        font-family: Skin.display;
+        font-size: root.face;
+        font-weight: Skin.display-bold;
+        letter-spacing: Skin.tab-tracking;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        animate color {
+            duration: Skin.brisk;
+        }
+    }
+
+    // (At its word's upper right.)
+    ProblemMark {
+        x: parent.width - root.pad + (Skin.handheld ? 1px : 3px);
+        y: parent.height / 2 - 11px;
+        visible: (root.tab.flagged || root.tab.live) && root.tab.enabled;
+        background: root.tab.flagged ? Skin.bad : Skin.action;
+    }
+
+    hit := Focusable {
+        nav: root.nav;
+        nav-index: root.nav-index;
+        enabled: root.tab.enabled;
+    }
+
+    changed over => {
+        if over {
+            Audit.clipped(root.tab.text);
+        }
+    }
+}
+
+// The row: the chosen tab's underline slides to the next. Each tab is a control (`nav`, its index its place). Where
+// the tabs are wider than the bar, the bar is a window on them, which moves to keep the chosen tab whole and in its
+// middle: no tab's word is ever cut, and the one before and the one after show enough to be tapped.
+export component TabBar inherits Rectangle {
+    in property <Control> nav;
+    in property <[Tab]> tabs;
+    in property <int> chosen;
+    // It is in a bar that has a line of its own: it draws none under it.
+    in property <bool> headed;
+    // Its tabs' words are set in capitals here.
+    in property <bool> upper;
+    in property <length> face: Skin.handheld ? 11px : 13px;
+    // The room at each side of a tab's word.
+    in property <length> pad: Skin.handheld ? 10px : 16px;
+    // What it is on, which its ends fade into.
+    in property <color> ground: Skin.ground;
+    // Where the chosen tab is: the underline's place.
+    property <length> under-x;
+    property <length> under-width;
+    // How wide the tabs are, side by side (what is right of them is free).
+    out property <length> tabs-width: row.preferred-width;
+    // How far the tabs are moved to the left.
+    property <length> shift: clamp(root.under-x + root.under-width / 2 - self.width / 2, 0px, max(0px, row.preferred-width - self.width));
+    height: 40px;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        visible: !root.headed;
+        background: Skin.line;
+    }
+
+    Rectangle {
+        clip: true;
+        Rectangle {
+            x: -root.shift;
+            width: max(root.width, row.preferred-width);
+            animate x {
+                duration: Skin.brisk;
+                easing: ease-out;
+            }
+            row := HorizontalLayout {
+                alignment: start;
+                spacing: Skin.handheld ? 0px : 4px;
+                for tab[i] in root.tabs: TabItem {
+                    property <int> picked: root.chosen;
+                    function say() {
+                        if i == root.chosen {
+                            root.under-x = self.x;
+                            root.under-width = self.width;
+                        }
+                    }
+                    nav: root.nav;
+                    nav-index: i;
+                    tab: tab;
+                    chosen: i == root.chosen;
+                    upper: root.upper;
+                    face: root.face;
+                    pad: root.pad;
+                    init => {
+                        say();
+                    }
+                    changed picked => {
+                        say();
+                    }
+                    changed x => {
+                        say();
+                    }
+                    changed width => {
+                        say();
+                    }
+
+                    Rectangle { }  // (Copied in, its one use.)
+                }
+            }
+
+            Rectangle {
+                // (None is the chosen one while what shows is none of theirs.)
+                visible: root.chosen >= 0;
+                x: root.under-x;
+                y: parent.height - 3px;
+                width: root.under-width;
+                height: 3px;
+                background: Skin.cursor;
+                animate x, width {
+                    duration: Skin.brisk;
+                    easing: ease-out;
+                }
+            }
+        }
+
+        // Where there are more tabs past an end of the window, that end fades: a tab's word there is on its way out,
+        // not cut by an edge.
+        Rectangle {
+            x: 0px;
+            width: 36px;
+            height: parent.height - 1px;
+            y: 0px;
+            visible: root.shift > 0px;
+            background: @linear-gradient(90deg, root.ground 0%, root.ground.with-alpha(0) 100%);
+        }
+
+        Rectangle {
+            x: parent.width - self.width;
+            width: 36px;
+            height: parent.height - 1px;
+            y: 0px;
+            visible: root.shift < row.preferred-width - root.width;
+            background: @linear-gradient(90deg, root.ground.with-alpha(0) 0%, root.ground 100%);
+        }
+    }
+}

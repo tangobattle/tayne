@@ -66,3 +66,41 @@ export component ArrowDown inherits Path {
     fill: Skin.muted;
     commands: "M 0 0 L 8 0 L 4 5 Z";
 }
+
+// Back's chevron.
+export component Chevron inherits Path {
+    width: 5px;
+    height: 9px;
+    stroke: Skin.muted;
+    stroke-width: 1.5px;
+    commands: "M 4.5 0.5 L 0.5 4.5 L 4.5 8.5";
+}
+
+// The keys that are drawn on their caps: the arrows (one, or those that go together), a pad's directions (▲ and the
+// rest; ✚, all of them) and a Mac's command key. Each is a box of 24 wide, side by side.
+export global Glyphs {
+    pure public function count(key: string) -> int {
+        return key == "↑↓←→" ? 4 : key == "↑↓" || key == "←→" ? 2 : self.lines(key) != "" || self.solid(key) != "" ? 1 : 0;
+    }
+    // Those of lines.
+    pure public function lines(key: string) -> string {
+        return key == "↑" ? "M 12 20 V 4 M 5 11 L 12 4 L 19 11"
+            : key == "↓" ? "M 12 4 V 20 M 5 13 L 12 20 L 19 13"
+            : key == "←" ? "M 20 12 H 4 M 11 5 L 4 12 L 11 19"
+            : key == "→" ? "M 4 12 H 20 M 13 5 L 20 12 L 13 19"
+            : key == "↑↓" ? "M 12 20 V 4 M 5 11 L 12 4 L 19 11 M 36 4 V 20 M 29 13 L 36 20 L 43 13"
+            : key == "←→" ? "M 20 12 H 4 M 11 5 L 4 12 L 11 19 M 28 12 H 44 M 37 5 L 44 12 L 37 19"
+            : key == "↑↓←→" ? "M 12 20 V 4 M 5 11 L 12 4 L 19 11 M 36 4 V 20 M 29 13 L 36 20 L 43 13 M 68 12 H 52 M 59 5 L 52 12 L 59 19 M 76 12 H 92 M 85 5 L 92 12 L 85 19"
+            : key == "⌘" ? "M 15 6 V 18 A 3 3 0 1 0 18 15 H 6 A 3 3 0 1 0 9 18 V 6 A 3 3 0 1 0 6 9 H 18 A 3 3 0 1 0 15 6"
+            : "";
+    }
+    // Those filled.
+    pure public function solid(key: string) -> string {
+        return key == "▲" ? "M 12 5 L 21 19 H 3 Z"
+            : key == "▼" ? "M 12 19 L 3 5 H 21 Z"
+            : key == "◀" ? "M 5 12 L 19 3 V 21 Z"
+            : key == "▶" ? "M 19 12 L 5 21 V 3 Z"
+            : key == "✚" ? "M 8 2 H 16 V 8 H 22 V 16 H 16 V 22 H 8 V 16 H 2 V 8 H 8 Z"
+            : "";
+    }
+}

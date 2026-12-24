@@ -3,7 +3,15 @@
 The UI layer [Tango](https://github.com/tangobattle/tango) and Nettai share, for [Slint](https://slint.dev): one focus for keys, pads and pointers, and the widgets that go with it.
 
 - `src/`: the focus (`Nav`). Which control it is on, where the arrows take it, what Enter does there, what a page scrolls to show it, and a held key's repeat.
-- `ui/`: the markup. `Focusable`, which tells the focus where a control is; the cursor; scrolled pages and lists; the button, stepper, slider, select, text field and key cap; and what animations are made of.
+- `ui/`: the markup, a file for each kind of thing:
+  - `nav`: `Focusable`, which tells the focus where a control is; `cursor`: the cursor on it.
+  - `text`: labels, headings, notes, messages, facts.
+  - `controls`: buttons (with a word, or a drawn sign), the stepper, slider, select, a check's box, the key cap; `field`: the text field.
+  - `scroll`: scrolled pages and lists; `rows`: their rows, and a menu's items; `dragged`: a row on its way to another place; `tabs`: a row of tabs.
+  - `panels`: panels, group titles, progress bars, a player's ready mark.
+  - `dialogs`: what opens over a screen: dialogs, menus, lists to pick from, a phone's sheet; `hints`: the footer of what the keys and a pad's buttons do.
+  - `link`: a match's connection, in its corner and its panel; `seek`: a replay's bar, and its input display.
+  - `shapes`, `motion`: what the rest is drawn and animated with; `audit`: the check that no text is cut.
 - `src/files.rs`, `src/clipboard.rs`: with the feature `files`, the player's files (chosen, dropped, saved, or written as they are made) and the clipboard, by a desktop's dialogs, a phone's pickers or a browser's.
 - `android/`: the Kotlin those need in an Android app.
 - `build/`: `tayne-build`, which tells an app's build script where the markup is.
@@ -13,7 +21,7 @@ The UI layer [Tango](https://github.com/tangobattle/tango) and Nettai share, for
 The markup imports two files the app supplies, as `@app`:
 
 - `control.slint`: the enum `Control`, of every control the focus can be on. Its first is `none`, and it derives `Eq`, `Hash`, `PartialOrd` and `Ord`.
-- `skin.slint`: the global `Skin`, with the colors, faces and durations the widgets are drawn with, whether anything moves while nothing happens (`idle-motion`: it costs a redraw every frame), and how the platform differs (touch, the web). It has no switches for the look: both apps' widgets are drawn alike.
+- `skin.slint`: the global `Skin`, with the colors, faces, sizes and durations the widgets are drawn with, how words are put in capitals (`upper`), whether anything moves while nothing happens (`idle-motion`: it costs a redraw every frame), and how the platform differs (touch, the web). It has no switches for the look: both apps' widgets are drawn alike.
 
 Every crate that compiles markup using tayne's says where both are, in its `build.rs`:
 
@@ -22,7 +30,11 @@ let config = slint_build::CompilerConfiguration::new()
     .with_library_paths(tayne_build::library_paths("ui/tayne"));
 ```
 
-The markup is then imported as `@tayne/nav.slint` and so on, and `tayne::app!` ties the focus to the app's window and controls:
+The markup holds no words: an app hands each widget its text, already translated. What only one app draws goes in a widget's `before` and `after`.
+
+What is put inside a dialog, a menu, a popup or a sheet is laid out in its panel, but its `parent` is still the whole window: it is measured by the frame's `inner-width`, `box-width`, `box-height` or `tall`.
+
+The markup is imported as `@tayne/nav.slint` and so on, and `tayne::app!` ties the focus to the app's window and controls:
 
 ```rust
 tayne::app! {
