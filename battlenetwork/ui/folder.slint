@@ -102,7 +102,8 @@ export component FolderCountBox inherits CountBox {
     label: Words.folder-count(root.count.kind == FolderCountKind.chips ? 0 : root.count.kind == FolderCountKind.navi ? 1 : root.count.kind == FolderCountKind.mega ? 2 : root.count.kind == FolderCountKind.giga ? 3 : root.count.kind == FolderCountKind.dark ? 4 : root.count.kind == FolderCountKind.regular ? 5 : 6);
     value: root.count.value;
     suffix: "/" + (root.count.limit < 0 ? "∞" : root.count.limit) + (root.memory && root.count.limit >= 0 ? " MB" : "");
-    value-width: root.memory ? 52px : 32px;
+    // (A limit of one digit takes less: the header's counts fit on its one line.)
+    value-width: root.memory ? 52px : root.count.limit >= 0 && root.count.limit < 10 ? 24px : 32px;
     over: root.count.over;
 }
 
@@ -245,7 +246,7 @@ export component FolderTab inherits Rectangle {
     property <length> counts-height: 24px + 22px * ceil((FolderView.counts.length + FolderView.memories.length) / 2) + 22px;
     // The folder's header: its title, its counts and CLEAR at its right end on one line where the language's words
     // leave them the room, else the counts on a line of their own under the title and CLEAR. The header is 44 either
-    // way, and which it is depends on the language alone, never on what the folder holds. (What is wrong with the
+    // way, and which it is depends on the language and the limits, never on what the folder holds. (What is wrong with the
     // folder is said in the strip of each entry it is about, and by its counts in the error red.)
     property <length> counts-width: counts.preferred-width;
     property <bool> two-lines: folder-title.preferred-width + 12px + root.counts-width + 12px + clear.width - 2 * clear.pad > root.pane-width - 24px;
