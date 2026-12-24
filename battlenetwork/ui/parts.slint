@@ -12,9 +12,10 @@ import { Lifted } from "@tayne/dragged.slint";
 import { Field, Reach } from "@tayne/field.slint";
 import { Count } from "@tayne/motion.slint";
 import { Focusable } from "@tayne/nav.slint";
+import { PanelBack } from "@tayne/panels.slint";
 import { RowTouch } from "@tayne/scroll.slint";
 import { Cut } from "@tayne/shapes.slint";
-import { Label } from "@tayne/text.slint";
+import { Label, Refusal } from "@tayne/text.slint";
 
 // A phone held sideways: its sizes, in two columns.
 export global Held {
@@ -239,11 +240,12 @@ export component ChipRow inherits Rectangle {
 export component LiftedRow inherits Rectangle {
     in property <ChipCell> chip;
     in property <int> number;
+    in property <string> place <=> row.place;
     in property <bool> big;
     in property <bool> removing;
     Lifted {
         removing: root.removing;
-        ChipRow {
+        row := ChipRow {
             x: 0;
             y: 0;
             width: parent.width;
@@ -506,6 +508,101 @@ export struct ChipDetail {
     facts: [string],
     problem: string,
     fault: string,
+}
+
+// The strip that lays a chip out, over the library of a page whose build holds chips: its picture, its name and code, the
+// game's description of it in two lines (or, in that one's place, why what was asked of it wasn't done, else what the
+// rules have against it), and its element and facts. (A chip with no element has its facts where that would be.)
+export component ChipStrip inherits Rectangle {
+    in property <ChipDetail> detail;
+    property <bool> has-element: root.detail.there && root.detail.element.width > 0;
+    property <length> words-x: 120px;
+    height: 104px;
+    PanelBack { }
+
+    Image {
+        x: 18px;
+        y: 16px;
+        width: 84px;
+        height: 72px;
+        source: root.detail.art;
+        image-rendering: pixelated;
+    }
+
+    HorizontalLayout {
+        x: root.words-x;
+        y: 10px;
+        width: max(0px, root.width - self.x - 16px);
+        height: 20px;
+        spacing: 6px;
+        alignment: start;
+        Text {
+            text: root.detail.name;
+            color: ChipTone.of(root.detail.kind, Skin.text);
+            font-family: Skin.body;
+            font-size: 16px;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        Text {
+            text: root.detail.code;
+            color: Colors.code;
+            font-family: Skin.mono;
+            font-size: 16px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+
+    Refusal {
+        x: root.words-x;
+        y: 34px;
+        width: root.width - self.x - 16px;
+        text: root.detail.problem;
+        problem: root.detail.fault;
+
+        Rectangle { }  // (Copied in.)
+    }
+
+    Text {
+        x: root.words-x;
+        y: 34px;
+        width: root.width - self.x - 16px;
+        height: 36px;
+        visible: root.detail.problem == "" && root.detail.fault == "";
+        text: root.detail.description;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: 13px;
+        vertical-alignment: center;
+        wrap: TextWrap.word-wrap;
+        overflow: elide;
+    }
+
+    HorizontalLayout {
+        x: root.words-x - (root.has-element ? 0px : 16px);
+        y: 76px;
+        width: root.width - root.words-x - 16px;
+        height: 16px;
+        spacing: 16px;
+        alignment: start;
+        Image {
+            width: root.has-element ? 16px : 0px;
+            height: 16px;
+            source: root.detail.element;
+            image-rendering: pixelated;
+        }
+
+        for fact in root.detail.facts: Text {
+            text: fact;
+            color: Skin.muted;
+            font-family: Skin.body;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
 }
 
 // A chip in a library's row: its icon and name, a note (how many are in, or why it can't go in: in the error red, the

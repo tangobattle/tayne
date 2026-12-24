@@ -20,8 +20,8 @@ import { Flash, Shake, Tween } from "@tayne/motion.slint";
 import { Drag, Focusable, Nav } from "@tayne/nav.slint";
 import { PanelBack } from "@tayne/panels.slint";
 import { ListView, ScrollPage } from "@tayne/scroll.slint";
-import { Label, ProblemNote, Refusal } from "@tayne/text.slint";
-import { ChipCell, ChipDetail, ChipLibraryRow, ChipRow, ChipTone, Held, LibraryHead, LibraryRow, LiftedRow } from "parts.slint";
+import { Label, ProblemNote } from "@tayne/text.slint";
+import { ChipCell, ChipDetail, ChipLibraryRow, ChipRow, ChipStrip, Held, LibraryHead, LibraryRow, LiftedRow } from "parts.slint";
 
 // A line of the places: a list's title (over both columns), or one of its places (its chip, by its place in its list
 // from 1, where it is: a column and a row of the panel).
@@ -306,7 +306,6 @@ export component AutoBattleTab inherits Rectangle {
     // The strip is over the library alone, and what is beside it has the page's whole height. Its description takes two
     // lines, and a refusal is in that one's place.
     property <length> strip-x: root.pane-width + 24px;
-    property <length> name-y: root.top + 10px;
     property <length> library-y: Skin.handheld ? 0px : root.top + 104px + 12px;
     property <length> pane-y: Skin.handheld ? root.library-y : root.top;
     property <length> pane-width: Skin.upright ? self.width : Held.sideways ? (self.width - 12px) / 2 + 24px : self.width < 1100px ? min(528px, self.width / 2) : 528px;
@@ -319,93 +318,13 @@ export component AutoBattleTab inherits Rectangle {
     property <length> pitch: Layout.list-row + Layout.list-gap;
     // The space over each list but the first.
     property <length> section-gap: 14px;
-    property <bool> has-element: AutoBattleView.detail.there && AutoBattleView.detail.element.width > 0;
 
     // ---- The strip: the chip under the cursor.
-    PanelBack {
+    if !Skin.handheld: ChipStrip {
         x: root.strip-x;
         y: root.top;
-        width: parent.width - self.x;
-        height: Skin.handheld ? 0px : 104px;
-        visible: !Skin.handheld;
-    }
-
-    Image {
-        x: root.strip-x + 18px;
-        y: root.top + 16px;
-        width: 84px;
-        height: 72px;
-        visible: !Skin.handheld;
-        source: AutoBattleView.detail.art;
-        image-rendering: pixelated;
-    }
-
-    Text {
-        x: root.strip-x + 120px;
-        y: root.name-y;
-        width: parent.width - self.x - 16px;
-        height: 20px;
-        visible: !Skin.handheld;
-        text: AutoBattleView.detail.name;
-        color: ChipTone.of(AutoBattleView.detail.kind, Skin.text);
-        font-family: Skin.body;
-        font-size: 16px;
-        font-weight: 700;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-
-    // (Why what was asked of the place under the cursor wasn't done: the strip's refusal; else what the rules have
-    // against it.)
-    Refusal {
-        x: root.strip-x + 120px;
-        y: root.name-y + 24px;
-        width: root.width - self.x - 16px;
-        visible: !Skin.handheld;
-        text: AutoBattleView.detail.problem;
-        problem: AutoBattleView.detail.fault;
-
-        Rectangle { }  // (Copied in.)
-    }
-
-    Text {
-        x: root.strip-x + 120px;
-        y: root.name-y + 24px;
-        width: parent.width - self.x - 16px;
-        height: 36px;
-        visible: !Skin.handheld && !(AutoBattleView.detail.problem != "" || AutoBattleView.detail.fault != "");
-        text: AutoBattleView.detail.description;
-        color: Skin.muted;
-        font-family: Skin.body;
-        font-size: 13px;
-        vertical-alignment: center;
-        wrap: TextWrap.word-wrap;
-        overflow: elide;
-    }
-
-    // (A chip with no element, a Program Advance, has its facts where the element would be.)
-    HorizontalLayout {
-        x: root.strip-x + (root.has-element ? 120px : 104px);
-        y: root.name-y + 66px;
-        width: parent.width - root.strip-x - 136px;
-        height: 16px;
-        visible: !Skin.handheld;
-        spacing: 16px;
-        alignment: start;
-        Image {
-            width: root.has-element ? 16px : 0px;
-            height: 16px;
-            source: AutoBattleView.detail.element;
-            image-rendering: pixelated;
-        }
-
-        for fact in AutoBattleView.detail.facts: Text {
-            text: fact;
-            color: Skin.muted;
-            font-family: Skin.body;
-            font-size: 12px;
-            vertical-alignment: center;
-        }
+        width: root.width - self.x;
+        detail: AutoBattleView.detail;
     }
 
     // ---- The places, framed: the title, then the lists' places, scrolled.

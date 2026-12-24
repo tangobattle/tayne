@@ -11,7 +11,7 @@
 // The app fills `FolderView`, and supplies the page's colors, sizes and words (`@app/battlenetwork.slint`) and the
 // controls it names (`@app/control.slint`).
 
-import { Colors, Layout, Words } from "@app/battlenetwork.slint";
+import { Layout, Words } from "@app/battlenetwork.slint";
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
 import { Audit } from "@tayne/audit.slint";
@@ -21,8 +21,8 @@ import { Flash, Shake, Tween } from "@tayne/motion.slint";
 import { Drag, Focusable, Nav } from "@tayne/nav.slint";
 import { PanelBack } from "@tayne/panels.slint";
 import { ListView, RowTouch } from "@tayne/scroll.slint";
-import { Label, ProblemNote, Refusal } from "@tayne/text.slint";
-import { ChipCell, ChipDetail, ChipLibraryRow, ChipRow, ChipTone, CountBox, Held, LibraryHead, LibraryRow, LiftedRow } from "parts.slint";
+import { Label, ProblemNote } from "@tayne/text.slint";
+import { ChipCell, ChipDetail, ChipLibraryRow, ChipRow, ChipStrip, CountBox, Held, LibraryHead, LibraryRow, LiftedRow } from "parts.slint";
 
 // One of the folder's counts.
 export enum FolderCountKind {
@@ -35,6 +35,9 @@ export enum FolderCountKind {
     // The Regular chip's memory, and the tag chips'.
     regular,
     tag,
+    // (A program deck's: the MB of its run, and of the larger of the two that slot in.)
+    run,
+    slot-in,
 }
 
 // What the folder holds of one of them, against its limit (-1: none), and whether it is past
@@ -46,8 +49,25 @@ export struct FolderCount {
     over: bool,
 }
 
+// A build of another kind on the folder's page (Battle Chip Challenge's program deck): its title, what its entries are
+// called in their numbers' place, what each of them is noted with, what its library sorts by, and whether its chips have
+// no codes.
+export struct FolderNames {
+    title: string,
+    places: [string],
+    notes: [string],
+    sorts: [string],
+    uncoded: bool,
+}
+
 // What the page shows: the app sets these.
 export global FolderView {
+    // What is said in place of the folder's own words; nothing, for a folder.
+    in property <FolderNames> names;
+    out property <string> title: self.names.title == "" ? Words.folder : self.names.title;
+    public pure function place(i: int) -> string {
+        return self.names.places.length > 0 ? self.names.places[i] : i < 9 ? "0\{i + 1}" : "\{i + 1}";
+    }
     // The strip.
     in property <ChipDetail> detail;
     // The folder: its entries, the one being filled, and what it holds. The one being filled has the chosen row's
@@ -85,25 +105,25 @@ export global FolderView {
 }
 
 // Where entry `i` would be while one is dragged: at the place it shifts to (the dragged one where it would land). A
-// library's chip dragged (`filling`) shifts none: it takes the place of the chip of the entry it would land in (`to`).
+// library's chip dragged (`filling`), or one that trades places with another (`Drag.swap`), shifts none: it takes the place of the chip of the entry it would land in (`to`).
 export global FolderDrag {
     out property <bool> on: Drag.on && Drag.list == Control.slot;
     out property <bool> filling: Drag.on && Drag.list == Control.lib-rows;
     out property <int> to: self.on || self.filling ? Drag.to : -1;
     public pure function shown(i: int) -> int {
-        return !self.on || self.to < 0 ? i : i == Drag.from ? self.to : (Drag.from < i && i <= self.to) ? i - 1 : (self.to <= i && i < Drag.from) ? i + 1 : i;
+        return !self.on || self.to < 0 || Drag.swap ? i : i == Drag.from ? self.to : (Drag.from < i && i <= self.to) ? i - 1 : (self.to <= i && i < Drag.from) ? i + 1 : i;
     }
 }
 
 // One of the folder's counts, by its word.
 export component FolderCountBox inherits CountBox {
     in property <FolderCount> count;
-    property <bool> memory: root.count.kind == FolderCountKind.regular || root.count.kind == FolderCountKind.tag;
-    label: Words.folder-count(root.count.kind == FolderCountKind.chips ? 0 : root.count.kind == FolderCountKind.navi ? 1 : root.count.kind == FolderCountKind.mega ? 2 : root.count.kind == FolderCountKind.giga ? 3 : root.count.kind == FolderCountKind.dark ? 4 : root.count.kind == FolderCountKind.regular ? 5 : 6);
+    property <bool> memory: root.count.kind == FolderCountKind.regular || root.count.kind == FolderCountKind.tag || root.count.kind == FolderCountKind.slot-in;
+    label: Words.folder-count(root.count.kind == FolderCountKind.chips ? 0 : root.count.kind == FolderCountKind.navi ? 1 : root.count.kind == FolderCountKind.mega ? 2 : root.count.kind == FolderCountKind.giga ? 3 : root.count.kind == FolderCountKind.dark ? 4 : root.count.kind == FolderCountKind.regular ? 5 : root.count.kind == FolderCountKind.tag ? 6 : root.count.kind == FolderCountKind.run ? 7 : 8);
     value: root.count.value;
     suffix: "/" + (root.count.limit < 0 ? "∞" : root.count.limit) + (root.memory && root.count.limit >= 0 ? " MB" : "");
     // (A limit of one digit takes less: the header's counts fit on its one line.)
-    value-width: root.memory ? 52px : root.count.limit >= 0 && root.count.limit < 10 ? 24px : 32px;
+    value-width: root.memory || root.count.kind == FolderCountKind.run ? 52px : root.count.limit >= 0 && root.count.limit < 10 ? 24px : 32px;
     over: root.count.over;
 }
 
@@ -121,7 +141,8 @@ component SlotRow inherits Rectangle {
         big: Skin.handheld;
         height: root.height;
         chip: FolderView.slots[root.index];
-        number: FolderDrag.shown(root.index) + 1;
+        place: FolderView.place(FolderDrag.shown(root.index));
+        note: FolderView.names.notes[root.index];
         hover: touch.has-hover;
         opacity: root.gone ? 0 : 1;
         animate y {
@@ -154,7 +175,8 @@ component SlotView inherits Rectangle {
         width: root.width;
         height: root.height;
         chip: root.chip;
-        number: FolderDrag.shown(root.index) + 1;
+        place: FolderView.place(FolderDrag.shown(root.index));
+        note: FolderView.names.notes[root.index];
         chosen: root.chosen;
         hover: hit.has-hover && !FolderDrag.on;
         opacity: root.gone ? 0 : 1;
@@ -176,7 +198,7 @@ component SlotView inherits Rectangle {
 // The library: its title, the search field, the sort and its direction, and under them its rows, fifteen
 // showing. (A phone's sheet has no room for the two titles.) Its rows start `list-top` down: under the head, or
 // under what a pane puts between (a phone's sideways: the sheet's buttons).
-component LibraryPane inherits Rectangle {
+export component LibraryPane inherits Rectangle {
     in property <length> list-top: 52px;
     shake := Shake {
         seq: FolderView.refused-seq;
@@ -189,7 +211,7 @@ component LibraryPane inherits Rectangle {
         in-library: FolderView.in-library;
         search: FolderView.search;
         placeholder: Words.search-chips;
-        sort: Words.folder-sorts[FolderView.sort];
+        sort: FolderView.names.sorts.length > 0 ? FolderView.names.sorts[FolderView.sort] : Words.folder-sorts[FolderView.sort];
         descending: FolderView.descending;
     }
 
@@ -212,6 +234,7 @@ component LibraryPane inherits Rectangle {
             line: FolderView.rows[self.at];
             nav-index: self.at;
             dx: self.at == FolderView.refused ? shake.dx : 0px;
+            coded: !FolderView.names.uncoded;
 
             Rectangle { }  // (Copied in.)
         }
@@ -231,10 +254,6 @@ export component FolderTab inherits Rectangle {
     property <length> pane-y: Skin.handheld ? root.library-y : root.top;
     property <length> slot-pitch: min(Layout.chip-row + 10px, floor((root.pane-height - 60px) / 15 / 1px) * 1px);
     property <bool> columns: !Skin.handheld && root.slot-pitch >= 20px;
-    // (The strip's description takes two lines, and why a mark wasn't made is said in
-    // that one's place.)
-    property <length> name-y: root.top + 10px;
-    property <length> words-x: root.strip-x + 120px;
     property <length> pane-width: Held.sideways ? (root.width - 12px) / 2 + (root.width < 700px ? 0px : 24px) : 528px;
     // The panes run down to the tab's foot; the library's list fills its pane.
     property <length> pane-height: root.height - root.pane-y;
@@ -267,102 +286,11 @@ export component FolderTab inherits Rectangle {
     }
 
     // ---- The strip: the chip under the cursor.
-    PanelBack {
+    if !Skin.handheld: ChipStrip {
         x: root.strip-x;
         y: root.top;
-        width: parent.width - self.x;
-        height: Skin.handheld ? 0px : 104px;
-        visible: !Skin.handheld;
-    }
-
-    Image {
-        x: root.strip-x + 18px;
-        y: root.top + 16px;
-        width: 84px;
-        height: 72px;
-        visible: !Skin.handheld;
-        source: FolderView.detail.art;
-        image-rendering: pixelated;
-    }
-
-    HorizontalLayout {
-        x: root.words-x;
-        y: root.name-y;
-        width: max(0px, root.width - self.x - 16px);
-        height: 20px;
-        visible: !Skin.handheld;
-        spacing: 6px;
-        alignment: start;
-        Text {
-            text: FolderView.detail.name;
-            color: ChipTone.of(FolderView.detail.kind, Skin.text);
-            font-family: Skin.body;
-            font-size: 16px;
-            font-weight: 700;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-
-        Text {
-            text: FolderView.detail.code;
-            color: Colors.code;
-            font-family: Skin.mono;
-            font-size: 16px;
-            font-weight: 700;
-            vertical-alignment: center;
-        }
-    }
-
-    // (Why the mark asked of the entry under the cursor wasn't made: the strip's refusal; else what the rules have
-    // against it.)
-    Refusal {
-        x: root.words-x;
-        y: root.name-y + 24px;
-        width: root.width - self.x - 16px;
-        visible: !Skin.handheld;
-        text: FolderView.detail.problem;
-        problem: FolderView.detail.fault;
-
-        Rectangle { }  // (Copied in.)
-    }
-
-    Text {
-        x: root.words-x;
-        y: root.name-y + 24px;
-        width: parent.width - self.x - 16px;
-        height: 36px;
-        visible: !Skin.handheld && !(FolderView.detail.problem != "" || FolderView.detail.fault != "");
-        text: FolderView.detail.description;
-        color: Skin.muted;
-        font-family: Skin.body;
-        font-size: 13px;
-        vertical-alignment: center;
-        wrap: TextWrap.word-wrap;
-        overflow: elide;
-    }
-
-    HorizontalLayout {
-        x: root.words-x;
-        y: root.name-y + 66px;
-        width: parent.width - self.x - 16px;
-        height: 16px;
-        visible: !Skin.handheld;
-        spacing: 16px;
-        alignment: start;
-        Image {
-            width: FolderView.detail.there ? 16px : 0px;
-            height: 16px;
-            source: FolderView.detail.element;
-            image-rendering: pixelated;
-        }
-
-        for fact in FolderView.detail.facts: Text {
-            text: fact;
-            color: Skin.muted;
-            font-family: Skin.body;
-            font-size: 12px;
-            vertical-alignment: center;
-        }
+        width: root.width - self.x;
+        detail: FolderView.detail;
     }
 
     // ---- The folder, framed: its title and its counts, then its entries.
@@ -381,7 +309,7 @@ export component FolderTab inherits Rectangle {
         width: root.pane-width - 24px;
         height: Held.sideways || root.two-lines ? 14px : 44px;
         visible: !Skin.upright;
-        text: Skin.upper(Words.folder);
+        text: Skin.upper(FolderView.title);
         color: FolderView.in-library ? Skin.muted : Skin.cursor;
     }
 
@@ -559,7 +487,7 @@ export component FolderTab inherits Rectangle {
             visible: (FolderDrag.on && root.columns) || FolderDrag.filling;
             opacity: FolderDrag.filling && FolderDrag.to < 0 ? 0.7 : 1;
             chip: FolderDrag.filling ? FolderView.ghost : FolderView.slots[max(0, Drag.from)];
-            number: FolderDrag.filling ? 0 : FolderDrag.shown(max(0, Drag.from)) + 1;
+            place: FolderDrag.filling ? "" : FolderView.place(FolderDrag.shown(max(0, Drag.from)));
             removing: Drag.removing;
         }
     }
@@ -618,7 +546,7 @@ export component FolderTab inherits Rectangle {
             big: Skin.handheld;
             removing: Drag.removing;
             chip: FolderView.slots[max(0, Drag.from)];
-            number: FolderDrag.shown(max(0, Drag.from)) + 1;
+            place: FolderView.place(FolderDrag.shown(max(0, Drag.from)));
         }
     }
 }
@@ -662,13 +590,14 @@ export component FolderOverlay inherits Rectangle {
             width: parent.width - 16px;
             big: true;
             chip: FolderView.slots[FolderView.slot];
-            number: FolderView.slot + 1;
+            place: FolderView.place(FolderView.slot);
         }
 
         Button {
             x: 16px;
             y: 56px;
             width: (parent.width - 44px) / 2;
+            visible: FolderView.has-regular;
             enabled: FolderView.has-regular;
             nav: FolderView.has-regular ? Control.lib-regular : Control.none;
             text: Skin.upper(Words.regular);
