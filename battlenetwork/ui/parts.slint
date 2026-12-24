@@ -637,3 +637,11 @@ export component ChipLibraryRow inherits Rectangle {
         describes: true;
     }
 }
+
+// A number of a navi's: as the build leaves it, and what the build's parts added to it, if that is told apart. One
+// with a name of the game's own has it (`label`); the others' are the page's.
+export struct StatLine {
+    label: string,
+    value: string,
+    added: string,
+}
