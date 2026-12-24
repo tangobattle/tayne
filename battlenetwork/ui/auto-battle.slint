@@ -1,0 +1,568 @@
+// The auto battle data's page of a build's editor: the folder's shape. A strip across the top describes the chip under
+// the cursor, from either pane. Under it, framed, the data's places, grouped under their lists (in the game's words),
+// two columns of them, scrolled; beside it the library, an open list of the chips, with a search and a sort, from which a
+// place is filled. Or, where the game deals the places by how often each chip was used (`counted`), over which those
+// uses are typed.
+//
+// On a phone the places are one column, and the library opens as a sheet from the bottom (`AutoBattleOverlay`). Held
+// sideways there is no strip: the places, framed, one column at the left, the library beside them.
+//
+// The app fills `AutoBattleView`, and supplies the page's colors, sizes and words (`@app/battlenetwork.slint`) and the
+// controls it names (`@app/control.slint`).
+
+import { Layout, Words } from "@app/battlenetwork.slint";
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Button, ButtonKind, WordButton } from "@tayne/controls.slint";
+import { DropGap, RemoveTarget } from "@tayne/dragged.slint";
+import { Field } from "@tayne/field.slint";
+import { Flash, Shake, Tween } from "@tayne/motion.slint";
+import { Drag, Focusable, Nav } from "@tayne/nav.slint";
+import { PanelBack } from "@tayne/panels.slint";
+import { ListView, ScrollPage } from "@tayne/scroll.slint";
+import { Label, ProblemNote, Refusal } from "@tayne/text.slint";
+import { ChipCell, ChipDetail, ChipLibraryRow, ChipRow, ChipTone, Held, LibraryHead, LibraryRow, LiftedRow } from "parts.slint";
+
+// A line of the places: a list's title (over both columns), or one of its places (its chip, by its place in its list
+// from 1, where it is: a column and a row of the panel).
+export struct PlaceLine {
+    title: bool,
+    text: string,
+    number: int,
+    chip: ChipCell,
+    place: int,
+    column: int,
+    row: int,
+}
+
+// What the page shows: the app sets these.
+export global AutoBattleView {
+    in property <int> filled;
+    in property <int> places;
+    // The strip.
+    in property <ChipDetail> detail;
+    // The places under their lists, how many rows they take, and the place being filled. That one has the chosen
+    // row's mark while the focus is on it or in the library, the cursor shown or not (after a click the cursor is
+    // hidden, and the focus stays on the place clicked: the mark is what shows it); -1, no place marked.
+    in property <[PlaceLine]> lines;
+    in property <int> rows;
+    in property <int> place;
+    // What the game's rules have against the data (a place's chip, or the whole), the first and "+n more": said on a
+    // phone's line over the places.
+    // A place a problem is about has its name red.
+    in property <string> problems;
+    out property <int> marked: (self.in-library || Nav.id == Control.places-place) ? self.place : -1;
+    // Where the place a chip just went into is (its column and row), counted: it flashes.
+    in property <int> landed-column;
+    in property <int> landed-row;
+    in property <int> landed-seq;
+    // The library.
+    in property <[LibraryRow]> chips;
+    in property <string> search;
+    in property <int> sort;
+    in property <bool> descending;
+    in property <int> refused: -1;
+    in property <int> refused-seq;
+    in property <bool> in-library;
+    // The cursor is on the library's chip that the place being filled holds: Confirm takes it out again.
+    in property <bool> on-placed;
+    in property <bool> sheet;
+    // The places are dealt by how often each chip was used, and it is that which is edited: a chip is chosen in the
+    // library, over which are its uses to type (`used`, and `second` for one with a second count), each between a
+    // button for one fewer and one for one more. None is dragged. The app says which of its controls these are: the
+    // fields, and the buttons (`step-nav`, in a row from 0: `used`'s two, then `second`'s).
+    in property <bool> counted;
+    in property <string> counting;
+    in property <string> used;
+    in property <bool> has-second;
+    in property <string> second;
+    in property <Control> used-nav;
+    in property <Control> second-nav;
+    in property <Control> step-nav;
+    // The place being dragged, as it shows (`Drag`; a library's chip dragged in, as a place would show it), and the
+    // place a drag let go was refused at, counted: it shakes.
+    in property <PlaceLine> lifted;
+    in property <int> refused-place: -1;
+}
+
+// A place being dragged (`Drag`): where it would land (`to`, a place), and whether it trades places with what is
+// there (another list's place) or the places between shift (its own list's). A library's chip dragged in
+// (`filling`) takes the place of what the place it would land in holds, none shifting.
+global PlaceDrag {
+    out property <bool> on: Drag.on && Drag.list == Control.places-page;
+    out property <bool> filling: Drag.on && Drag.list == Control.lib-rows;
+    out property <int> to: self.on || self.filling ? Drag.to : -1;
+    out property <bool> shifting: self.on && self.to >= 0 && !Drag.swap;
+    // Which way place `place` shifts while one is dragged in its list: to the place before it (-1), after (1), or
+    // none.
+    public pure function step(place: int) -> int {
+        return !self.shifting ? 0 : (Drag.from < place && place <= self.to) ? -1 : (self.to <= place && place < Drag.from) ? 1 : 0;
+    }
+}
+
+// A line of the places: a list's title, or a place, the overview's chip row as a control of the places' page (empty:
+// its number alone). A click on a place while it is marked empties it; a drag takes its chip to another place
+// (`dx`, `dy`: where it is shifted to while another of its list is dragged; the one dragged is drawn under the
+// pointer, `gone` here; `gap`: a drag would land here).
+component PlaceView inherits Rectangle {
+    in property <PlaceLine> line;
+    in property <bool> chosen;
+    in property <length> dx;
+    in property <length> dy;
+    in property <bool> gone;
+    in property <bool> gap;
+    // Its number in its list, as it shows (shifted, the place's it shows at).
+    in property <int> number;
+    DropGap {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        visible: root.gap;
+
+        Rectangle { }  // (Copied in.)
+    }
+
+    Label {
+        x: 0;
+        y: 6px;
+        width: parent.width;
+        height: 14px;
+        visible: root.line.title;
+        text: Skin.upper(root.line.text);
+    }
+
+    ChipRow {
+        x: root.dx;
+        y: root.dy;
+        width: root.width;
+        visible: !root.line.title;
+        opacity: root.gone ? 0 : 1;
+        chip: root.line.chip;
+        number: root.number;
+        chosen: root.chosen;
+        hover: hit.has-hover && !PlaceDrag.on && !PlaceDrag.filling;
+        big: Skin.handheld;
+        animate x, y {
+            duration: PlaceDrag.on ? Skin.quick : 0ms;
+            easing: ease-out;
+        }
+    }
+
+    hit := Focusable {
+        nav: root.line.title ? Control.none : Control.places-place;
+        nav-index: root.line.place;
+        drag: root.line.title || !root.line.chip.there || AutoBattleView.counted ? Control.none : Control.places-page;
+        removable: !root.line.title;
+        describes: !root.line.title;
+    }
+}
+
+// How often a chip was used, to type, between one fewer and one more (`at`, of the buttons).
+component UsesField inherits Rectangle {
+    in property <string> label;
+    in property <string> text;
+    in property <Control> nav;
+    in property <int> at;
+    in property <bool> enabled;
+    width: word.preferred-width + 6px + 32px + 60px + 32px;
+    height: 40px;
+    word := Text {
+        x: 0;
+        text: root.label;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+
+    Button {
+        x: parent.width - 124px;
+        width: 32px;
+        height: 40px;
+        text: "−";
+        pad: 0px;
+        least: 32px;
+        square: true;
+        enabled: root.enabled;
+        nav: AutoBattleView.step-nav;
+        nav-index: root.at;
+    }
+
+    Field {
+        x: parent.width - 92px;
+        width: 60px;
+        text: root.text;
+        placeholder: "0";
+        family: Skin.mono;
+        face: 13px;
+        enabled: root.enabled;
+        nav: root.nav;
+    }
+
+    Button {
+        x: parent.width - 32px;
+        width: 32px;
+        height: 40px;
+        text: "+";
+        pad: 0px;
+        least: 32px;
+        square: true;
+        enabled: root.enabled;
+        nav: AutoBattleView.step-nav;
+        nav-index: root.at + 1;
+    }
+}
+
+// The library: its title, the search field, the sort and its direction, and its rows.
+component ChipsPane inherits Rectangle {
+    shake := Shake {
+        seq: AutoBattleView.refused-seq;
+    }
+
+    LibraryHead {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        in-library: AutoBattleView.in-library;
+        search: AutoBattleView.search;
+        placeholder: Words.search-chips;
+        sort: Words.auto-battle-sorts[AutoBattleView.sort];
+        descending: AutoBattleView.descending;
+    }
+
+    // (The chip counted by its name, where there is room; its fields at the right.)
+    if AutoBattleView.counted: Rectangle {
+        y: 52px;
+        height: 40px;
+        Text {
+            x: 8px;
+            width: max(0px, uses.x - 12px - self.x);
+            visible: self.width >= 60px;
+            text: AutoBattleView.counting;
+            color: Skin.text;
+            font-family: Skin.body;
+            font-size: 14px;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        uses := HorizontalLayout {
+            x: parent.width - self.width;
+            width: self.preferred-width;
+            spacing: 12px;
+            UsesField {
+                label: Words.used;
+                text: AutoBattleView.used;
+                nav: AutoBattleView.used-nav;
+                at: 0;
+                enabled: AutoBattleView.counting != "";
+            }
+
+            if AutoBattleView.has-second: UsesField {
+                label: Words.used-second;
+                text: AutoBattleView.second;
+                nav: AutoBattleView.second-nav;
+                at: 2;
+                enabled: AutoBattleView.counting != "";
+            }
+        }
+    }
+
+    list := ListView {
+        x: Skin.upright ? 0px : 4px;
+        y: AutoBattleView.counted ? 100px : 52px;
+        width: parent.width - self.x;
+        height: parent.height - self.y;
+        nav: Control.lib-rows;
+        count: AutoBattleView.chips.length;
+        row-height: Layout.list-row;
+        chosen: self.focused-row;
+        // (A mouse's drag on a row takes its chip into a place: the wheel scrolls.)
+        mouse-pan: Skin.upright || AutoBattleView.counted;
+        for slot in list.shown: ChipLibraryRow {
+            property <int> at: list.first + slot;
+            y: self.at * list.pitch;
+            width: list.row-width;
+            height: list.row-height;
+            line: AutoBattleView.chips[self.at];
+            coded: false;
+            drags: !AutoBattleView.counted;
+            removable: true;
+            nav-index: self.at;
+            dx: self.at == AutoBattleView.refused ? shake.dx : 0px;
+
+            Rectangle { }  // (Copied in.)
+        }
+    }
+}
+
+export component AutoBattleTab inherits Rectangle {
+    property <length> top: -4px;
+    property <length> pane-y: Skin.handheld ? 0px : root.top + 104px + 12px;
+    property <length> pane-width: Skin.upright ? self.width : Held.sideways ? (self.width - 12px) / 2 + 24px : self.width < 1100px ? min(528px, self.width / 2) : 528px;
+    // (On a desktop down to 18 over the tab's foot, as the folder's: 482 at the reference window.)
+    property <length> pane-height: Skin.handheld ? self.height : self.height - root.pane-y - 18px;
+    property <int> columns: Skin.handheld ? 1 : 2;
+    // (A phone's line for what is wrong with the data, over the places.)
+    property <length> phone-lead: 24px;
+    property <length> place-width: (root.pane-width - 24px - 12px - (root.columns - 1) * 12px) / root.columns;
+    property <length> pitch: Layout.list-row + Layout.list-gap;
+    property <bool> has-element: AutoBattleView.detail.there && AutoBattleView.detail.element.width > 0;
+
+    // ---- The strip: the chip under the cursor.
+    PanelBack {
+        x: 0;
+        y: root.top;
+        height: Skin.handheld ? 0px : 104px;
+        visible: !Skin.handheld;
+    }
+
+    Image {
+        x: 18px;
+        y: root.top + 16px;
+        width: 84px;
+        height: 72px;
+        visible: !Skin.handheld;
+        source: AutoBattleView.detail.art;
+        image-rendering: pixelated;
+    }
+
+    Text {
+        x: 120px;
+        y: root.top + 19px;
+        width: root.width / 2 - 120px;
+        height: 20px;
+        visible: !Skin.handheld;
+        text: AutoBattleView.detail.name;
+        color: ChipTone.of(AutoBattleView.detail.kind, Skin.text);
+        font-family: Skin.body;
+        font-size: 16px;
+        font-weight: 700;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    // (Why what was asked of the place under the cursor wasn't done: the strip's refusal; else what the rules have
+    // against it.)
+    Refusal {
+        x: root.width / 2;
+        y: root.top + 19px;
+        width: root.width / 2 - 16px;
+        visible: !Skin.handheld;
+        text: AutoBattleView.detail.problem;
+        problem: AutoBattleView.detail.fault;
+
+        Rectangle { }  // (Copied in.)
+    }
+
+    Text {
+        x: 120px;
+        y: root.top + 43px;
+        width: parent.width - 136px;
+        height: 18px;
+        visible: !Skin.handheld;
+        text: AutoBattleView.detail.description;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: 13px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    // (A chip with no element, a Program Advance, has its facts where the element would be.)
+    HorizontalLayout {
+        x: root.has-element ? 120px : 104px;
+        y: root.top + 69px;
+        width: parent.width - 136px;
+        height: 16px;
+        visible: !Skin.handheld;
+        spacing: 16px;
+        alignment: start;
+        Image {
+            width: root.has-element ? 16px : 0px;
+            height: 16px;
+            source: AutoBattleView.detail.element;
+            image-rendering: pixelated;
+        }
+
+        for fact in AutoBattleView.detail.facts: Text {
+            text: fact;
+            color: Skin.muted;
+            font-family: Skin.body;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+
+    // ---- The places, framed: the title, then the lists' places, scrolled.
+    PanelBack {
+        x: 0;
+        y: root.pane-y;
+        width: root.pane-width;
+        height: root.pane-height;
+        visible: !Skin.upright;
+    }
+
+    places-title := Label {
+        x: 12px;
+        y: root.pane-y;
+        width: max(0px, clear.x + clear.pad - 12px - self.x);
+        height: 44px;
+        visible: !Skin.upright;
+        text: Skin.upper(Words.auto-battle);
+        color: AutoBattleView.in-library ? Skin.muted : Skin.cursor;
+    }
+
+    // CLEAR: every
+    // place emptied, asked first; dim where none holds anything. At the header's right end; on a phone at the right
+    // end of the line over the places.
+    clear := WordButton {
+        x: root.pane-width - (Skin.upright ? 0px : 12px) + self.pad - self.width;
+        y: Skin.upright ? 0px : root.pane-y + 14px;
+        nav: Control.clear;
+        text: Skin.upper(Words.clear);
+        enabled: AutoBattleView.filled > 0;
+    }
+
+    // (What is wrong with the data: a phone's line of its own over the places, before CLEAR; sideways in the header,
+    // after the title, as there is no strip.)
+    ProblemNote {
+        x: Held.sideways ? places-title.x + places-title.preferred-width + 12px : 0px;
+        y: Held.sideways ? clear.y : 0px;
+        width: max(0px, clear.x + clear.pad - 12px - self.x);
+        visible: Skin.handheld;
+        text: AutoBattleView.problems;
+    }
+
+    page := ScrollPage {
+        x: Skin.upright ? 0px : 12px;
+        y: root.pane-y + (Skin.upright ? root.phone-lead : 44px);
+        width: root.pane-width - (Skin.upright ? 0px : 12px);
+        height: root.pane-height - (Skin.upright ? root.phone-lead : 44px + 12px);
+        nav: Control.places-page;
+        content-height: AutoBattleView.rows * root.pitch;
+        // (A mouse's drag on a place moves its chip: the wheel scrolls.)
+        mouse-pan: false;
+        for line[k] in AutoBattleView.lines: PlaceView {
+            // (Shifted to the place before or after it in its list: the line before or after it.)
+            property <int> step: line.title ? 0 : PlaceDrag.step(line.place);
+            x: line.column * (root.place-width + 12px);
+            y: line.row * root.pitch;
+            width: line.title ? page.view-width - 12px : root.place-width;
+            height: root.pitch - 2px;
+            line: line;
+            chosen: !line.title && line.place == AutoBattleView.marked;
+            dx: (AutoBattleView.lines[k + self.step].column - line.column) * (root.place-width + 12px) + (!line.title && line.place == AutoBattleView.refused-place ? shake.dx : 0px);
+            dy: (AutoBattleView.lines[k + self.step].row - line.row) * root.pitch;
+            gone: PlaceDrag.on && !line.title && line.place == Drag.from;
+            gap: !line.title && line.place == PlaceDrag.to;
+            number: AutoBattleView.lines[k + self.step].number;
+
+            Rectangle { }  // (Copied in.)
+        }
+
+        // (The place a chip went into.)
+        Flash {
+            x: AutoBattleView.landed-column * (root.place-width + 12px);
+            y: AutoBattleView.landed-row * root.pitch;
+            width: root.place-width;
+            height: root.pitch - 2px;
+            seq: AutoBattleView.landed-seq;
+
+            Rectangle { }  // (Copied in.)
+        }
+    }
+
+    // ---- The library, open; a place's chip dragged over it is taken out, let go there.
+    if !Skin.upright: Rectangle {
+        library := ChipsPane {
+            x: root.pane-width + (Held.sideways ? 12px : 24px);
+            y: root.pane-y;
+            width: parent.width - self.x;
+            height: root.pane-height - (Held.sideways ? 0px : 12px);
+        }
+
+        RemoveTarget {
+            x: library.x - 8px;
+            y: library.y - 8px;
+            width: library.width + 8px;
+            height: library.height + 16px;
+            shown: PlaceDrag.on && Drag.removing;
+            text: Skin.upper(Words.drop-to-remove);
+
+            Rectangle { }  // (Copied in.)
+        }
+    }
+
+    // (The place being dragged, under the pointer, or a ghost of the library's chip, faint until it is over a place: a
+    // library's row is wider, and its ghost is held no farther in than its middle. And a place a drag was refused at:
+    // it shakes.)
+    LiftedRow {
+        x: Drag.x - root.absolute-position.x - (PlaceDrag.filling ? min(Drag.grab-x, self.width / 2) : Drag.grab-x);
+        y: Drag.y - root.absolute-position.y - Drag.grab-y;
+        width: root.place-width;
+        height: root.pitch - 2px;
+        visible: PlaceDrag.on || PlaceDrag.filling;
+        opacity: PlaceDrag.filling && PlaceDrag.to < 0 ? 0.7 : 1;
+        big: Skin.handheld;
+        chip: AutoBattleView.lifted.chip;
+        number: AutoBattleView.lifted.number;
+        removing: Drag.removing;
+    }
+
+    shake := Shake {
+        seq: AutoBattleView.refused-seq;
+    }
+}
+
+// What the Auto battle tab opens over the window: on a phone, the library as a sheet from the bottom, for the place
+// tapped, with emptying it. Its controls' names begin with `lib.`: while it is open the keys reach nothing else.
+export component AutoBattleOverlay inherits Rectangle {
+    property <length> sheet-height: min(self.height - 72px, 660px);
+    arrive := Tween { }
+
+    Rectangle {
+        background: Skin.shade;
+        opacity: arrive.t;
+        TouchArea {
+            clicked => {
+                Nav.activate(Control.lib-close, 0);
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: parent.height - root.sheet-height + (1 - arrive.t) * 24px;
+        height: root.sheet-height;
+        opacity: arrive.t;
+        background: Skin.panel;
+        TouchArea { }
+
+        Rectangle {
+            y: 0;
+            height: 1px;
+            background: Skin.line;
+        }
+
+        Button {
+            x: 16px;
+            y: 12px;
+            width: parent.width - 32px;
+            visible: !AutoBattleView.counted;
+            nav: AutoBattleView.counted ? Control.none : Control.lib-remove;
+            text: Skin.upper(Words.remove);
+            kind: ButtonKind.ghost;
+            danger: true;
+        }
+
+        ChipsPane {
+            x: 16px;
+            y: AutoBattleView.counted ? 12px : 12px + 40px + 12px;
+            width: parent.width - 32px;
+            height: parent.height - self.y - 8px;
+        }
+    }
+}

@@ -56,6 +56,7 @@ tayne::app! {
 
 - `folder.slint`, the folder and the library beside it: `FolderTab`, and on a phone `FolderOverlay`. Its global is `FolderView`.
 - `patch-cards.slint`, the patch cards, a list or in slots, the library beside them and what they add up to: `PatchCardsTab` and `PatchCardsOverlay`. Its global is `PatchCardsView`.
+- `auto-battle.slint`, the auto battle data and the library beside it: `AutoBattleTab` and `AutoBattleOverlay`. Its global is `AutoBattleView`. A game that deals the places by how often each chip was used sets `counted`, and those uses are what is edited.
 - `navicust.slint`, the NaviCust and its programs: `NavicustTab` and `NavicustOverlay`. Its global is `NavicustView`. In Rust, `navicust` has the programs' shapes, where they end on the board, and what the pointer does there.
 - `parts.slint`, what the pages are made of: a chip's row, a count against its limit, a library's head and rows.
 - `lines.slint`: a part of a build that is a list (a folder, the auto battle data), only looked at, drawn with the folder editor's rows: `LinesPage` and `LinesSheet`.
@@ -68,7 +69,7 @@ An app with the pages supplies one more file, `battlenetwork.slint`:
 - `Layout`: the sizes that `Skin` doesn't have.
 - `Words`: every word the pages show, in the app's language. One left out fails the build.
 
-Its `Control` has their controls. The folder's are `slot` and `clear`, the patch cards' `card`, `clear`, `lib-up` and `lib-down`, and a library's are `lib-close`, `lib-direction`, `lib-regular`, `lib-remove`, `lib-rows`, `lib-search`, `lib-sort` and `lib-tag`. A row dragged is `Drag`'s to tell the app of. The NaviCust's are `cell`, `clear`, `color`, `compress`, `drag`, `open-programs`, `programs`, `programs-close`, `programs-search`, `remove`, `turn` and `turn-back`. An app that can't say what a NaviCust does sets `has-effects` to false, and the page leaves those panels out.
+Its `Control` has their controls. The folder's are `slot` and `clear`, the patch cards' `card`, `clear`, `lib-up` and `lib-down`, the auto battle data's `places-page`, `places-place` and `clear`, and a library's are `lib-close`, `lib-direction`, `lib-regular`, `lib-remove`, `lib-rows`, `lib-search`, `lib-sort` and `lib-tag`. A row dragged is `Drag`'s to tell the app of. The NaviCust's are `cell`, `clear`, `color`, `compress`, `drag`, `open-programs`, `programs`, `programs-close`, `programs-search`, `remove`, `turn` and `turn-back`. An app that can't say what a NaviCust does sets `has-effects` to false, and the page leaves those panels out.
 
 ## A setting that is taken
 

@@ -22,24 +22,7 @@ import { Drag, Focusable, Nav } from "@tayne/nav.slint";
 import { PanelBack } from "@tayne/panels.slint";
 import { ListView, RowTouch } from "@tayne/scroll.slint";
 import { Label, ProblemNote, Refusal } from "@tayne/text.slint";
-import { ChipCell, ChipKind, ChipRow, ChipTone, CountBox, Held, LibraryHead, LibraryRow, LiftedRow, VersionMark, VersionTag } from "parts.slint";
-
-// The chip under the cursor, for the strip: its picture, its name and code, the game's description of it, its
-// element's icon, its facts (its class, its MB, its attack, how many the folder holds), why a mark asked of it wasn't
-// made (`problem`: a refusal), and what the build's problems have against it, the ruleset's among them (`fault`: said
-// where there is no refusal).
-export struct ChipDetail {
-    there: bool,
-    art: image,
-    name: string,
-    kind: ChipKind,
-    code: string,
-    description: string,
-    element: image,
-    facts: [string],
-    problem: string,
-    fault: string,
-}
+import { ChipCell, ChipDetail, ChipLibraryRow, ChipRow, ChipTone, CountBox, Held, LibraryHead, LibraryRow, LiftedRow } from "parts.slint";
 
 // One of the folder's counts.
 export enum FolderCountKind {
@@ -191,129 +174,6 @@ component SlotView inherits Rectangle {
     }
 }
 
-// A row of the library: the chip's icon and name, a note (how many the folder holds; or why it can't go in, in
-// the error red, the row greyed), its MB and its attack, its element, its code. `dx` shakes it.
-component LibraryRowView inherits Rectangle {
-    in property <LibraryRow> line;
-    in property <int> nav-index;
-    in property <length> dx;
-    // (As a phone's, in a narrow window.)
-    property <bool> tight: Skin.handheld || self.width < 480px;
-    property <length> code-x: self.width - 8px - 18px;
-    property <length> element-x: root.code-x - 8px - 16px;
-    // (A phone's sheet has no room for the MB and the attack, nor a phone's pane sideways.)
-    property <length> attack-x: root.tight ? root.element-x : root.element-x - 8px - 40px;
-    property <length> megabytes-x: root.tight ? root.element-x : root.attack-x - 8px - 56px;
-    // (Its note's column on a desktop; a phone's row keeps for it what its words take, and the name has the rest.)
-    property <length> note-width: root.tight ? min(118px, note.preferred-width) : 150px;
-    property <length> note-x: root.megabytes-x - 8px - root.note-width;
-    Rectangle {
-        background: touch.has-hover ? @linear-gradient(90deg, Skin.tint-hover 0%, Skin.clear 85%) : transparent;
-    }
-
-    Image {
-        x: 8px + root.dx;
-        y: (parent.height - 16px) / 2;
-        width: 16px;
-        height: 16px;
-        source: root.line.icon;
-        image-rendering: pixelated;
-        opacity: root.line.refused ? 0.5 : 1;
-    }
-
-    // (The chip's version's mark follows its name: a square of its color where the two don't fit.)
-    property <length> name-room: max(0px, root.note-x - 8px - 32px);
-    name := Text {
-        x: 32px + root.dx;
-        width: max(0px, root.name-room - (version.width > 0 ? version.width + 6px : 0px));
-        text: root.line.name;
-        color: ChipTone.of(root.line.kind, root.line.refused ? Skin.dim : Skin.text);
-        opacity: root.line.refused && root.line.kind != ChipKind.standard ? 0.5 : 1;
-        font-family: Skin.body;
-        font-size: Layout.row-name-size;
-        font-weight: Layout.row-name-weight;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-
-    version := VersionMark {
-        x: name.x + min(name.width, name.preferred-width) + 6px;
-        y: (parent.height - self.height) / 2;
-        tag: root.line.version;
-        short: name.preferred-width + 6px + self.natural-width > root.name-room;
-        opacity: root.line.refused ? 0.5 : 1;
-    }
-
-    note := Text {
-        x: root.note-x + root.dx;
-        width: root.note-width;
-        text: root.line.note;
-        color: root.line.refused ? Skin.bad : Skin.muted;
-        font-family: Skin.body;
-        font-size: 12px;
-        font-weight: root.line.refused ? 500 : 400;
-        horizontal-alignment: right;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-
-    Text {
-        x: root.megabytes-x;
-        width: 56px;
-        visible: !root.tight;
-        text: root.line.megabytes;
-        color: Skin.muted;
-        font-family: Skin.mono;
-        font-size: 12px;
-        font-weight: 500;
-        horizontal-alignment: right;
-        vertical-alignment: center;
-    }
-
-    Text {
-        x: root.attack-x;
-        width: 40px;
-        visible: !root.tight;
-        text: root.line.attack;
-        color: Skin.muted;
-        font-family: Skin.mono;
-        font-size: 12px;
-        font-weight: 500;
-        horizontal-alignment: right;
-        vertical-alignment: center;
-    }
-
-    Image {
-        x: root.element-x;
-        y: (parent.height - 16px) / 2;
-        width: 16px;
-        height: 16px;
-        source: root.line.element;
-        image-rendering: pixelated;
-        opacity: root.line.refused ? 0.5 : 1;
-    }
-
-    Text {
-        x: root.code-x;
-        width: 18px;
-        text: root.line.code;
-        color: Colors.code;
-        font-family: Skin.mono;
-        font-size: 13px;
-        font-weight: 700;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-
-    // (Dragged into the folder beside it, on a desktop: a phone's library is a sheet over the folder.)
-    touch := RowTouch {
-        nav: Control.lib-rows;
-        nav-index: root.nav-index;
-        drag: Skin.upright ? Control.none : Control.lib-rows;
-        describes: true;
-    }
-}
-
 // The library: its title, the search field, the sort and its direction, and under them its rows, fifteen
 // showing. (A phone's sheet has no room for the two titles.) Its rows start `list-top` down: under the head, or
 // under what a pane puts between (a phone's sideways: the sheet's buttons).
@@ -345,7 +205,7 @@ component LibraryPane inherits Rectangle {
         chosen: self.focused-row;
         // (A mouse's drag on a row takes its chip into the folder: the wheel scrolls.)
         mouse-pan: Skin.upright;
-        for slot in list.shown: LibraryRowView {
+        for slot in list.shown: ChipLibraryRow {
             property <int> at: list.first + slot;
             y: self.at * list.pitch;
             width: list.row-width;
