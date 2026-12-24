@@ -21,6 +21,7 @@ import anypad.Gamepads
 import com.google.androidgamesdk.GameActivity
 import com.google.androidgamesdk.gametextinput.InputConnection
 import com.google.androidgamesdk.gametextinput.Settings
+import kotlin.system.exitProcess
 
 /**
  * An app's activity: Android's GameActivity, which loads the library (the manifest's android.app.lib_name) and runs its
@@ -41,6 +42,16 @@ open class Activity : GameActivity() {
         // The keyboard comes up over the app, which keeps its size: shrunk to what the keyboard leaves, a phone's
         // layout would turn to the desktop's.
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+    }
+
+    /**
+     * The process ends with its activity: the library runs for one, and another in the same process would find it still
+     * on the first, and show nothing. (An app names every change of configuration in its manifest's configChanges, as
+     * any other makes Android destroy the activity and make it again.)
+     */
+    override fun onDestroy() {
+        super.onDestroy()
+        exitProcess(0)
     }
 
     /**

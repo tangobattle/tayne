@@ -118,7 +118,7 @@ The feature `device` adds `tayne::device`:
 
 - Hold an `Awake` while a game runs: a phone keeps its screen on, and a Mac gives a covered window its time.
 - `tap()` is felt under the finger that presses a button drawn on a phone's screen.
-- On Android, the app's activity is `tayne.Activity`, or one made of it. Build `android/` into the APK, with anypad's Kotlin and GameActivity, and tell R8 to `-keep class tayne.** { *; }`. In `android_main`, call `attach` first and `set_platform` before the first window; name the window with `set_window`; and look at `insets()` and `in_front()` as time goes by.
+- On Android, the app's activity is `tayne.Activity`, or one made of it. Build `android/` into the APK, with anypad's Kotlin and GameActivity, and tell R8 to `-keep class tayne.** { *; }`. Name every change of configuration in the manifest's `configChanges`: the process ends if Android destroys the activity. In `android_main`, call `attach` first and `set_platform` before the first window; name the window with `set_window`; and look at `insets()` and `in_front()` as time goes by.
 
 ## License
 
