@@ -1,0 +1,71 @@
+// The pages of a build's editor, by their names: `BuildTab` draws the one it is given, and on a phone `BuildSheet` the
+// sheet that is open. A page added is added here, and an app has it wherever it has these.
+//
+// (A use marked "Copied in" has a child that draws nothing: with one, Slint puts the component into its use, which for
+// one used once makes less code.)
+
+import { AutoBattleOverlay, AutoBattleTab } from "auto-battle.slint";
+import { FolderOverlay, FolderTab } from "folder.slint";
+import { NaviOverlay, NaviTab } from "navi.slint";
+import { NavicustOverlay, NavicustTab } from "navicust.slint";
+import { PartyOverlay, PartyTab } from "party.slint";
+import { PatchCardsOverlay, PatchCardsTab } from "patch-cards.slint";
+
+export enum EditorTab {
+    // None of these: a page of the app's own, or no sheet.
+    none,
+    navi,
+    party,
+    folder,
+    navicust,
+    patch-cards,
+    auto-battle,
+}
+
+// The app sets this: the page whose sheet is open over the window, on a phone. One is at a time.
+export global SheetView {
+    in property <EditorTab> open;
+}
+
+export component BuildTab inherits Rectangle {
+    in property <EditorTab> page;
+    // (Not copied in: an app with something of its own around the navi's page has it once more.)
+    if root.page == EditorTab.navi: NaviTab { }
+    if root.page == EditorTab.party: PartyTab {
+        Rectangle { }  // (Copied in.)
+    }
+    if root.page == EditorTab.folder: FolderTab {
+        Rectangle { }  // (Copied in.)
+    }
+    if root.page == EditorTab.navicust: NavicustTab {
+        Rectangle { }  // (Copied in.)
+    }
+    if root.page == EditorTab.patch-cards: PatchCardsTab {
+        Rectangle { }  // (Copied in.)
+    }
+    if root.page == EditorTab.auto-battle: AutoBattleTab {
+        Rectangle { }  // (Copied in.)
+    }
+}
+
+// It fills the window.
+export component BuildSheet inherits Rectangle {
+    if SheetView.open == EditorTab.navi: NaviOverlay {
+        Rectangle { }  // (Copied in.)
+    }
+    if SheetView.open == EditorTab.party: PartyOverlay {
+        Rectangle { }  // (Copied in.)
+    }
+    if SheetView.open == EditorTab.folder: FolderOverlay {
+        Rectangle { }  // (Copied in.)
+    }
+    if SheetView.open == EditorTab.navicust: NavicustOverlay {
+        Rectangle { }  // (Copied in.)
+    }
+    if SheetView.open == EditorTab.patch-cards: PatchCardsOverlay {
+        Rectangle { }  // (Copied in.)
+    }
+    if SheetView.open == EditorTab.auto-battle: AutoBattleOverlay {
+        Rectangle { }  // (Copied in.)
+    }
+}

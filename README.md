@@ -55,6 +55,7 @@ tayne::app! {
 
 `tayne-battlenetwork` has the pages a build is edited on. The app fills each page's global, answers its controls, and applies the edits: what a build holds and what its game's rules say are the app's. A page is imported as `@tayne-battlenetwork/<file>`:
 
+- `editor.slint`, all of them by name (`EditorTab`): `BuildTab` draws the page it is given, and on a phone `BuildSheet` the sheet that is open, which the app says in `SheetView`. An app that uses these gets a page added here without naming it.
 - `folder.slint`, the folder and the library beside it: `FolderTab`, and on a phone `FolderOverlay`. Its global is `FolderView`.
 - `patch-cards.slint`, the patch cards, a list or in slots, the library beside them and what they add up to: `PatchCardsTab` and `PatchCardsOverlay`. Its global is `PatchCardsView`.
 - `auto-battle.slint`, the auto battle data and the library beside it: `AutoBattleTab` and `AutoBattleOverlay`. Its global is `AutoBattleView`. A game that deals the places by how often each chip was used sets `counted`, and those uses are what is edited.
