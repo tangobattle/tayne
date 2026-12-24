@@ -1113,7 +1113,7 @@ export component NavicustTab inherits Rectangle {
     property <length> key-height: key.lines == 2 ? 36px : 14px;
     // The list, and the effects and bugs beside it (on a phone, a line each under the board). The board's column
     // is BN6's board's width in every game, so the columns are where they are whatever the game.
-    property <length> list-x: Skin.upright ? 0px : Held.sideways ? (NavicustView.board ? root.frame-width + 12px : 0px) : 436px + 24px;
+    property <length> list-x: Skin.upright ? 0px : Held.sideways ? (NavicustView.board ? root.frame-width + 12px : 0px) : root.frame-width + 24px;
     property <length> list-width: Skin.upright ? self.width : Held.sideways || !NavicustView.has-effects ? self.width - root.list-x : 320px;
     property <length> lines-y: root.key-y + root.key-height + 10px + 16px + 8px;
     // (On a phone the list is a sheet: PROGRAMS, 12 under the lines, opens it.)
