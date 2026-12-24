@@ -14,7 +14,8 @@ The UI layer [Tango](https://github.com/tangobattle/tango) and Nettai share, for
   - `shapes`, `motion`: what the rest is drawn and animated with; `audit`: the check that no text is cut.
 - `src/input.rs`: with the feature `input`, which keys and gamepad inputs press an app's buttons, what is held, and a pad's directions as moves in the menus.
 - `src/files.rs`, `src/clipboard.rs`: with the feature `files`, the player's files (chosen, dropped, saved, or written as they are made) and the clipboard, by a desktop's dialogs, a phone's pickers or a browser's.
-- `android/`: the Kotlin those need in an Android app.
+- `src/device.rs`: with the feature `device`, what an app asks of the device it runs on: to stay awake, a tap felt under the finger, and on Android how far the bars and the keyboard reach into the window, and what the keyboard types.
+- `android/`: the Kotlin those need in an Android app, its activity among it.
 - `battlenetwork/`: `tayne-battlenetwork`, the pages of a Battle Network build's editor that both apps have.
 - `build/`: `tayne-build`, which tells an app's build script where the markup is.
 
@@ -110,6 +111,14 @@ slint::spawn_local(async move {
 
 - In a browser, ask for one from a click or a key, and build with `--cfg=web_sys_unstable_apis`.
 - On Android, build `android/` into the APK, tell R8 to `-keep class tayne.Files { *; }`, and have ndk-context know the activity. To copy a picture (the feature `pictures`), the app needs a `FileProvider` named `<package>.files` whose paths include the cache folder's `tayne/clipboard/`.
+
+## The device
+
+The feature `device` adds `tayne::device`:
+
+- Hold an `Awake` while a game runs: a phone keeps its screen on, and a Mac gives a covered window its time.
+- `tap()` is felt under the finger that presses a button drawn on a phone's screen.
+- On Android, the app's activity is `tayne.Activity`, or one made of it. Build `android/` into the APK, with anypad's Kotlin and GameActivity, and tell R8 to `-keep class tayne.** { *; }`. In `android_main`, call `attach` first; name the window the keyboard types into with `type_into`; and look at `insets()` as frames go by.
 
 ## License
 

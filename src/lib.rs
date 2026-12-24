@@ -7,16 +7,22 @@
 //!
 //! With the feature `files`: the player's files, chosen and saved (`files`), and the clipboard (`clipboard`).
 //!
+//! With the feature `device`: what an app asks of the device it runs on (`device`).
+//!
 //! With the feature `input`: which keys and gamepad inputs press an app's buttons, and what is held (`input`).
 
 mod app;
 #[cfg(feature = "files")]
 pub mod clipboard;
+#[cfg(feature = "device")]
+pub mod device;
 #[cfg(feature = "files")]
 pub mod files;
 mod held;
 #[cfg(feature = "input")]
 pub mod input;
+#[cfg(all(android, any(feature = "device", feature = "files")))]
+mod java;
 mod nav;
 mod scroll;
 

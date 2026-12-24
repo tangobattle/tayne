@@ -9,6 +9,9 @@ license = "MPL-2.0"
 description = "The UI layer Tango and Nettai share: one focus for keys, pads and pointers, and the Slint widgets that go with it"
 
 [features]
+# What an app asks of the device it runs on (`tayne::device`).
+device = ["dep:jni", "dep:log", "dep:ndk-context", "dep:objc2", "dep:objc2-foundation", "dep:objc2-ui-kit"]
+
 # The player's files and the clipboard (`tayne::files`, `tayne::clipboard`).
 files = ["dep:arboard", "dep:futures-channel", "dep:jni", "dep:js-sys", "dep:log", "dep:ndk-context", "dep:objc2", "dep:objc2-core-foundation", "dep:objc2-foundation", "dep:objc2-ui-kit", "dep:objc2-uniform-type-identifiers", "dep:rfd", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys"]
 
@@ -48,8 +51,12 @@ futures-channel = { version = "0.3", optional = true }
 objc2 = { version = "0.6", optional = true }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"], optional = true }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSEnumerator", "NSError", "NSObject", "NSSet", "NSString", "NSURL"], optional = true }
-objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers", "UIActivity", "UIActivityViewController", "UIApplication", "UIDocumentPickerViewController", "UIPasteboard", "UIPopoverPresentationController", "UIPresentationController", "UIResponder", "UIScene", "UISceneDefinitions", "UIView", "UIViewController", "UIWindow", "UIWindowScene"], optional = true }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers", "UIActivity", "UIActivityViewController", "UIApplication", "UIDocumentPickerViewController", "UIFeedbackGenerator", "UIImpactFeedbackGenerator", "UIPasteboard", "UIPopoverPresentationController", "UIPresentationController", "UIResponder", "UIScene", "UISceneDefinitions", "UIView", "UIViewController", "UIWindow", "UIWindowScene"], optional = true }
 objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType", "UTCoreTypes"], optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", optional = true }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSProcessInfo", "NSString"], optional = true }
 
 # (The Kotlin in android/, which the app's APK is built with, is called through JNI on the VM and the activity that
 # ndk-context has.)
