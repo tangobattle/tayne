@@ -1,8 +1,8 @@
 //! What an app asks of the device it runs on: to stay awake ([`Awake`]), and a tap felt under the finger ([`tap`]).
 //!
-//! On Android also what the app's activity says (`tayne.Activity`, this crate's `android/`): how far the bars and the
-//! keyboard reach into the window (`insets`), and what the keyboard types (`type_into`); and the way to its Java
-//! (`java`). Its `android_main` calls `attach` first.
+//! On Android also the app's activity (`tayne.Activity`, this crate's `android/`): Slint's window on it (`attach`,
+//! `set_platform`, `set_window`), whether the app is in front (`in_front`), how far the bars and the keyboard reach
+//! into the window (`insets`), and the way to its Java (`java`).
 
 #[cfg(android)]
 mod android;
@@ -23,7 +23,7 @@ use macos as system;
 use none as system;
 
 #[cfg(android)]
-pub use android::{Insets, attach, insets, type_into};
+pub use android::{AndroidApp, Insets, attach, in_front, insets, set_platform, set_window};
 
 #[cfg(android)]
 pub use crate::java::java;

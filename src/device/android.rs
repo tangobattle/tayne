@@ -1,15 +1,24 @@
 //! Android: the app's activity, `tayne.Activity` (this crate's `android/`), which hands over its insets and what the
-//! soft keyboard types on Android's main thread, and does what is asked of it there.
+//! soft keyboard types on Android's main thread, and does what is asked of it there; and the app's window on it.
+//!
+//! The activity has a window to draw in only while it is in front: Android takes it away as the app goes to the
+//! background, and gives a new one when it is back. Slint makes the app's window as soon as its loop runs, and keeps
+//! it. So the app's waits for the activity's, and goes with it: hidden at each suspend, which drops it with its OpenGL
+//! surface (`SLINT_DESTROY_WINDOW_ON_HIDE`, which the activity sets), and shown at each resume.
 
 use crate::java::java;
+use i_slint_backend_winit::winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use i_slint_backend_winit::winit::platform::android::EventLoopBuilderExtAndroid;
+pub use i_slint_backend_winit::winit::platform::android::activity::AndroidApp;
+use i_slint_backend_winit::{Backend, CustomApplicationHandler, EventResult, SlintEvent};
 use jni::objects::{JObject, JString, JValue};
 use jni::sys::jint;
 use jni::{EnvUnowned, jni_sig, jni_str};
-use slint::ComponentHandle;
 use slint::platform::{Key, WindowEvent};
+use slint::{ComponentHandle, PlatformError};
 use std::cell::RefCell;
-use std::ffi::c_void;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 /// How far the system reaches into the window, in its pixels: the bars and cutouts from each side, and the soft
 /// keyboard from its foot.
@@ -21,6 +30,11 @@ pub struct Insets {
     pub bottom: i32,
     pub keyboard: i32,
 }
+
+static ACTIVITY: OnceLock<AndroidApp> = OnceLock::new();
+
+/// Whether the activity has a window.
+static IN_FRONT: AtomicBool = AtomicBool::new(false);
 
 static INSETS: Mutex<Option<Insets>> = Mutex::new(None);
 
@@ -38,22 +52,94 @@ struct Typed {
 type WithWindow = Box<dyn Fn(&dyn Fn(&slint::Window))>;
 
 thread_local! {
-    /// The window typed into.
+    /// The app's.
     static WINDOW: RefCell<Option<WithWindow>> = const { RefCell::new(None) };
 }
 
-/// Say which activity is the app's, first thing in its `android_main`: to this crate, and to every other that asks
+/// Keep the app's activity, first thing in its `android_main`: for this crate, and for every other that asks
 /// ndk-context (anypad, cpal), where android-activity put the application, which has no window.
-///
-/// # Safety
-///
-/// `vm` is the process's Java VM, and `activity` a global reference to its activity, held for the app's life; and no
-/// other thread asks ndk-context yet.
-pub unsafe fn attach(vm: *mut c_void, activity: *mut c_void) {
-    // SAFETY: as the caller says; android-activity set ndk-context before `android_main` began.
+pub fn attach(activity: AndroidApp) {
+    // SAFETY: android-activity set ndk-context before `android_main` began. The VM is the process's, and the activity
+    // a global reference GameActivity holds for the app's life.
     unsafe {
         ndk_context::release_android_context();
-        ndk_context::initialize_android_context(vm, activity);
+        ndk_context::initialize_android_context(activity.vm_as_ptr(), activity.activity_as_ptr());
+    }
+    let _ = ACTIVITY.set(activity);
+}
+
+/// Draw Slint's windows on the activity, by winit and FemtoVG: Slint's own selector offers no winit on Android. (On
+/// the thread of the app's `android_main`, before its first window.)
+pub fn set_platform() -> Result<(), PlatformError> {
+    let activity = ACTIVITY.get().ok_or("no activity is attached")?;
+    let mut events = EventLoop::<SlintEvent>::with_user_event();
+    events.with_android_app(activity.clone());
+    let backend = Backend::builder()
+        .with_renderer_name("femtovg")
+        .with_event_loop_builder(events)
+        .with_custom_application_handler(Box::new(Front))
+        .build()?;
+    slint::platform::set_platform(Box::new(backend)).map_err(|e| PlatformError::Other(e.to_string()))
+}
+
+/// Name the app's window, once made: it is shown while the activity is in front, and what the soft keyboard types
+/// goes to the field being edited in it. The app shows it once itself, and runs its loop with
+/// `slint::run_event_loop_until_quit`, as its going isn't the app's end.
+pub fn set_window<T: ComponentHandle + 'static>(window: &T) {
+    let window = window.as_weak();
+    WINDOW.set(Some(Box::new(move |call| {
+        if let Some(window) = window.upgrade() {
+            call(window.window());
+        }
+    })));
+}
+
+/// Whether the app is in front, where it has a window to draw in. Its timers run on while it isn't, until Android
+/// stops it.
+pub fn in_front() -> bool {
+    IN_FRONT.load(Ordering::Relaxed)
+}
+
+struct Front;
+
+impl Front {
+    fn set(&self, on: bool) {
+        IN_FRONT.store(on, Ordering::Relaxed);
+        WINDOW.with_borrow(|with| {
+            let Some(with) = with else { return };
+            with(&|window| {
+                if window.is_visible() == on {
+                    return;
+                }
+                if let Err(e) = if on { window.show() } else { window.hide() } {
+                    log::error!("the window, as the app came or went: {e}");
+                }
+            });
+        });
+    }
+}
+
+impl CustomApplicationHandler for Front {
+    fn resumed(&mut self, _: &ActiveEventLoop) -> EventResult {
+        // (Slint makes the window on the activity's once this returns.)
+        self.set(true);
+        EventResult::Propagate
+    }
+
+    fn suspended(&mut self, _: &ActiveEventLoop) -> EventResult {
+        self.set(false);
+        EventResult::Propagate
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) -> EventResult {
+        if in_front() {
+            return EventResult::Propagate;
+        }
+        // (Slint's own would make the window now, with nothing to draw it in: only the wait for its timers.)
+        if let Some(next) = slint::platform::duration_until_next_timer_update() {
+            event_loop.set_control_flow(ControlFlow::wait_duration(next));
+        }
+        EventResult::PreventDefault
     }
 }
 
@@ -61,16 +147,6 @@ pub unsafe fn attach(vm: *mut c_void, activity: *mut c_void) {
 /// looks at each frame.
 pub fn insets() -> Option<Insets> {
     *INSETS.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// What the soft keyboard types from here on goes to the field being edited in `window`. (On its thread.)
-pub fn type_into<T: ComponentHandle + 'static>(window: &T) {
-    let window = window.as_weak();
-    WINDOW.set(Some(Box::new(move |call| {
-        if let Some(window) = window.upgrade() {
-            call(window.window());
-        }
-    })));
 }
 
 /// `Activity.insets`, whenever they change.
