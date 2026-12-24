@@ -107,17 +107,26 @@ export struct ChipCell {
 // it (the slot a folder editor is filling).
 export component ChipRow inherits Rectangle {
     in property <ChipCell> chip;
-    // Its number, from 1; 0: no number (a player's panel in a match).
+    // Its number, from 1; 0: no number (a player's panel in a match). `place` is said instead of it, where there is one
+    // (how many of the chip there are).
     in property <int> number;
+    in property <string> place: root.number <= 0 ? "" : root.number < 10 ? "0\{root.number}" : "\{root.number}";
     in property <bool> big;
     in property <bool> chosen;
     in property <bool> hover;
-    property <length> gap: root.number > 0 ? 8px : 6px;
-    property <length> pad: root.number > 0 ? 8px : 4px;
-    property <length> icon-x: root.number > 0 ? root.pad + 22px + root.gap : root.pad;
+    // What is said before its mark.
+    in property <string> note;
+    // Its name is dim: nothing is there, or what is does nothing.
+    in property <bool> dim;
+    // What its name is set in.
+    in property <string> face: Skin.body;
+    property <bool> placed: root.place != "";
+    property <length> gap: root.placed ? 8px : 6px;
+    property <length> pad: root.placed ? 8px : 4px;
+    property <length> icon-x: root.placed ? root.pad + 22px + root.gap : root.pad;
     property <length> code-x: self.width - root.pad - 18px;
     property <length> element-x: root.code-x - root.gap - 16px;
-    property <length> mark-width: root.number > 0 ? 34px : 30px;
+    property <length> mark-width: root.placed ? 34px : 30px;
     property <length> mark-x: root.element-x - root.gap - root.mark-width;
     height: root.big ? 40px : Layout.chip-row;
     Rectangle {
@@ -133,7 +142,7 @@ export component ChipRow inherits Rectangle {
     Text {
         x: root.pad;
         width: 22px;
-        text: root.number <= 0 ? "" : (root.number < 10 ? "0\{root.number}" : "\{root.number}");
+        text: root.place;
         color: Skin.dim;
         font-family: Skin.mono;
         font-size: 11px;
@@ -157,15 +166,27 @@ export component ChipRow inherits Rectangle {
 
     // (A name has the mark's room too where the entry has no mark: nothing beside it moves. Its version's mark
     // follows it, a square of its color where the name and the mark's name don't both fit.)
-    property <length> name-room: max(0px, (root.chip.mark == ChipMark.none ? root.element-x : root.mark-x) - root.gap - name.x);
+    property <length> name-end: (root.chip.mark == ChipMark.none ? root.element-x : root.mark-x) - root.gap;
+    property <length> name-room: max(0px, root.name-end - name.x - (root.note == "" ? 0px : note.preferred-width + root.gap));
     name := Text {
         x: root.icon-x + 16px + root.gap;
         width: max(0px, root.name-room - (version.width > 0 ? version.width + 6px : 0px));
         text: root.chip.name;
-        color: root.chip.flagged ? Skin.bad : ChipTone.of(root.chip.kind, Skin.text);
-        font-family: Skin.body;
+        color: root.chip.flagged ? Skin.bad : root.dim ? Skin.dim : ChipTone.of(root.chip.kind, Skin.text);
+        font-family: root.face;
         font-size: root.big ? 14px : 12px;
         font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    note := Text {
+        x: root.name-end - self.width;
+        width: min(self.preferred-width, max(0px, root.name-end - name.x));
+        text: root.note;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
         vertical-alignment: center;
         overflow: elide;
     }

@@ -58,6 +58,7 @@ tayne::app! {
 - `patch-cards.slint`, the patch cards, a list or in slots, the library beside them and what they add up to: `PatchCardsTab` and `PatchCardsOverlay`. Its global is `PatchCardsView`.
 - `navicust.slint`, the NaviCust and its programs: `NavicustTab` and `NavicustOverlay`. Its global is `NavicustView`. In Rust, `navicust` has the programs' shapes, where they end on the board, and what the pointer does there.
 - `parts.slint`, what the pages are made of: a chip's row, a count against its limit, a library's head and rows.
+- `lines.slint`: a part of a build that is a list (a folder, the auto battle data), only looked at, drawn with the folder editor's rows: `LinesPage` and `LinesSheet`.
 - `navicust_view.slint`: a NaviCust that is only looked at, drawn with its editor's board. `NavicustPage` fills a page and scrolls, `NavicustSheet` is as tall as it needs; each is given its own `NavicustBuild`, so more than one can be on the screen.
 
 An app with the pages supplies one more file, `battlenetwork.slint`:

@@ -1,0 +1,102 @@
+// A part of a build that is a list, only shown: a folder, the auto battle data, a party, each a line to a chip or a
+// program, as the folder's editor has its entries. `LinesPage` fills a page with two columns of them and scrolls where
+// it has to; `LinesSheet` is as tall as they are, for a sheet of a whole build.
+
+import { Layout } from "@app/battlenetwork.slint";
+import { Control } from "@app/control.slint";
+import { Skin } from "@app/skin.slint";
+import { Rule } from "@tayne/panels.slint";
+import { ScrollPage } from "@tayne/scroll.slint";
+import { Label } from "@tayne/text.slint";
+import { ChipCell, ChipRow } from "parts.slint";
+
+// A line: a chip or a program with what is said of it (`note`), or a `title` over the lines under it, which is the
+// chip's name. `place` is where it is in the list, or how many of it there are.
+export struct BuildLine {
+    title: bool,
+    place: string,
+    chip: ChipCell,
+    note: string,
+    // Nothing is there, or what is does nothing.
+    dim: bool,
+}
+
+export component BuildLineRow inherits Rectangle {
+    in property <BuildLine> line;
+    in property <string> face;
+    height: Layout.chip-row;
+    if root.line.title: Label {
+        x: 8px;
+        y: 0;
+        width: parent.width - 16px;
+        height: parent.height - 1px;
+        text: Skin.upper(root.line.chip.name);
+        color: root.line.chip.flagged ? Skin.bad : Skin.muted;
+    }
+    if root.line.title: Rule {
+        y: parent.height - 1px;
+    }
+    if !root.line.title: ChipRow {
+        x: 0;
+        y: 0;
+        height: root.height;
+        chip: root.line.chip;
+        place: root.line.place;
+        note: root.line.note;
+        dim: root.line.dim;
+        face: root.face;
+    }
+}
+
+// In two columns, or, as narrow as a phone, one under the other. Where the page is a little too low for the longer
+// column, its rows are closer, so that a whole folder is seen at once.
+export component LinesPage inherits Rectangle {
+    in property <[BuildLine]> left;
+    in property <[BuildLine]> right;
+    in property <string> face;
+    in property <Control> nav;
+    property <bool> narrow: self.width < 440px;
+    property <int> most: root.narrow ? root.left.length + root.right.length : max(root.left.length, root.right.length);
+    property <length> pitch: root.narrow ? Layout.chip-row : clamp(floor(root.height / max(1, root.most) / 1px) * 1px, 19px, Layout.chip-row);
+    page := ScrollPage {
+        property <length> column: root.narrow ? self.view-width : (self.view-width - 24px) / 2;
+        nav: root.nav;
+        content-height: root.most * root.pitch;
+        for line[i] in root.left: BuildLineRow {
+            x: 0;
+            y: i * root.pitch;
+            width: page.column;
+            height: root.pitch;
+            line: line;
+            face: root.face;
+        }
+        for line[i] in root.right: BuildLineRow {
+            x: root.narrow ? 0px : page.column + 24px;
+            y: (root.narrow ? root.left.length + i : i) * root.pitch;
+            width: page.column;
+            height: root.pitch;
+            line: line;
+            face: root.face;
+        }
+    }
+}
+
+// Every line, one under another, with nothing that scrolls.
+export component LinesSheet inherits Rectangle {
+    in property <[BuildLine]> left;
+    in property <[BuildLine]> right;
+    in property <string> face;
+    property <length> pitch: Layout.chip-row;
+    min-height: (root.left.length + root.right.length) * root.pitch;
+    max-height: self.min-height;
+    for line[i] in root.left: BuildLineRow {
+        y: i * root.pitch;
+        line: line;
+        face: root.face;
+    }
+    for line[i] in root.right: BuildLineRow {
+        y: (root.left.length + i) * root.pitch;
+        line: line;
+        face: root.face;
+    }
+}
