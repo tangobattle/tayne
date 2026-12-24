@@ -1099,9 +1099,9 @@ export component NavicustTab inherits Rectangle {
     // (Under the strip, as the folder's panes are; a phone has no strip.)
     property <length> top: -4px;
     property <length> body-y: Skin.handheld ? 0px : root.top + 104px + 12px;
-    // Where the effects and the bugs aren't said, the list takes their room, and the strip is over it alone: the board
-    // has the page's whole height beside them.
-    property <bool> strip-aside: !Skin.handheld && !NavicustView.has-effects;
+    // Where the app has it so, or the effects and the bugs aren't said (the list takes their room), the strip is over
+    // what is beside the board alone, and the board has the page's whole height.
+    property <bool> strip-aside: !Skin.handheld && (Layout.strip-aside || !NavicustView.has-effects);
     property <length> strip-x: root.strip-aside ? root.list-x : 0px;
     property <length> board-y: root.strip-aside ? root.top : root.body-y;
     // The board's pane's header, as the folder's and the cards' panes have: NAVICUST, and CLEAR at its right end.

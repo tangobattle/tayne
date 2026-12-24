@@ -70,7 +70,7 @@ tayne::app! {
 An app with the pages supplies one more file, `battlenetwork.slint`:
 
 - `Colors`: the pages' colors that `Skin` doesn't have.
-- `Layout`: the sizes that `Skin` doesn't have.
+- `Layout`: the sizes that `Skin` doesn't have. `strip-aside` puts the strip that describes what the cursor is on over the library, not across the page's top.
 - `Words`: every word the pages show, in the app's language. One left out fails the build.
 
 Its `Control` has their controls. The folder's are `slot` and `clear`, the patch cards' `card`, `clear`, `lib-up` and `lib-down`, the auto battle data's `places-page`, `places-place` and `clear`, and a library's are `lib-close`, `lib-direction`, `lib-regular`, `lib-remove`, `lib-rows`, `lib-search`, `lib-sort` and `lib-tag`. A row dragged is `Drag`'s to tell the app of. The NaviCust's are `cell`, `clear`, `color`, `compress`, `drag`, `open-programs`, `programs`, `programs-close`, `programs-search`, `remove`, `turn` and `turn-back`. An app that can't say what a NaviCust does sets `has-effects` to false, and the page leaves those panels out.

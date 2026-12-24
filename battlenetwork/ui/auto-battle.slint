@@ -303,10 +303,16 @@ component ChipsPane inherits Rectangle {
 
 export component AutoBattleTab inherits Rectangle {
     property <length> top: -4px;
-    property <length> pane-y: Skin.handheld ? 0px : root.top + 104px + 12px;
+    // Where the app has it so the strip is over the library alone, and what is beside it has the page's whole height. The
+    // strip is narrower there: its description takes two lines, and a refusal is in that one's place.
+    property <bool> strip-aside: !Skin.handheld && Layout.strip-aside;
+    property <length> strip-x: root.strip-aside ? root.pane-width + 24px : 0px;
+    property <length> name-y: root.top + (root.strip-aside ? 10px : 19px);
+    property <length> library-y: Skin.handheld ? 0px : root.top + 104px + 12px;
+    property <length> pane-y: root.strip-aside ? root.top : root.library-y;
     property <length> pane-width: Skin.upright ? self.width : Held.sideways ? (self.width - 12px) / 2 + 24px : self.width < 1100px ? min(528px, self.width / 2) : 528px;
     // (On a desktop down to 18 over the tab's foot, as the folder's: 482 at the reference window.)
-    property <length> pane-height: Skin.handheld ? self.height : self.height - root.pane-y - 18px;
+    property <length> pane-height: Skin.handheld ? self.height : self.height - root.pane-y - (root.strip-aside ? 0px : 18px);
     property <int> columns: Skin.handheld ? 1 : 2;
     // (A phone's line for what is wrong with the data, over the places.)
     property <length> phone-lead: 24px;
@@ -318,14 +324,15 @@ export component AutoBattleTab inherits Rectangle {
 
     // ---- The strip: the chip under the cursor.
     PanelBack {
-        x: 0;
+        x: root.strip-x;
         y: root.top;
+        width: parent.width - self.x;
         height: Skin.handheld ? 0px : 104px;
         visible: !Skin.handheld;
     }
 
     Image {
-        x: 18px;
+        x: root.strip-x + 18px;
         y: root.top + 16px;
         width: 84px;
         height: 72px;
@@ -335,9 +342,9 @@ export component AutoBattleTab inherits Rectangle {
     }
 
     Text {
-        x: 120px;
-        y: root.top + 19px;
-        width: root.width / 2 - 120px;
+        x: root.strip-x + 120px;
+        y: root.name-y;
+        width: root.strip-aside ? parent.width - self.x - 16px : root.width / 2 - 120px;
         height: 20px;
         visible: !Skin.handheld;
         text: AutoBattleView.detail.name;
@@ -352,9 +359,9 @@ export component AutoBattleTab inherits Rectangle {
     // (Why what was asked of the place under the cursor wasn't done: the strip's refusal; else what the rules have
     // against it.)
     Refusal {
-        x: root.width / 2;
-        y: root.top + 19px;
-        width: root.width / 2 - 16px;
+        x: root.strip-aside ? root.strip-x + 120px : root.width / 2;
+        y: root.name-y + (root.strip-aside ? 24px : 0px);
+        width: root.width - self.x - 16px;
         visible: !Skin.handheld;
         text: AutoBattleView.detail.problem;
         problem: AutoBattleView.detail.fault;
@@ -363,24 +370,25 @@ export component AutoBattleTab inherits Rectangle {
     }
 
     Text {
-        x: 120px;
-        y: root.top + 43px;
-        width: parent.width - 136px;
-        height: 18px;
-        visible: !Skin.handheld;
+        x: root.strip-x + 120px;
+        y: root.name-y + 24px;
+        width: parent.width - self.x - 16px;
+        height: root.strip-aside ? 36px : 18px;
+        visible: !Skin.handheld && !(root.strip-aside && (AutoBattleView.detail.problem != "" || AutoBattleView.detail.fault != ""));
         text: AutoBattleView.detail.description;
         color: Skin.muted;
         font-family: Skin.body;
         font-size: 13px;
         vertical-alignment: center;
+        wrap: root.strip-aside ? TextWrap.word-wrap : TextWrap.no-wrap;
         overflow: elide;
     }
 
     // (A chip with no element, a Program Advance, has its facts where the element would be.)
     HorizontalLayout {
-        x: root.has-element ? 120px : 104px;
-        y: root.top + 69px;
-        width: parent.width - 136px;
+        x: root.strip-x + (root.has-element ? 120px : 104px);
+        y: root.name-y + (root.strip-aside ? 66px : 50px);
+        width: parent.width - root.strip-x - 136px;
         height: 16px;
         visible: !Skin.handheld;
         spacing: 16px;
@@ -484,9 +492,9 @@ export component AutoBattleTab inherits Rectangle {
     if !Skin.upright: Rectangle {
         library := ChipsPane {
             x: root.pane-width + (Held.sideways ? 12px : 24px);
-            y: root.pane-y;
+            y: root.library-y;
             width: parent.width - self.x;
-            height: root.pane-height - (Held.sideways ? 0px : 12px);
+            height: root.pane-y + root.pane-height - self.y - (Held.sideways ? 0px : 12px);
         }
 
         RemoveTarget {

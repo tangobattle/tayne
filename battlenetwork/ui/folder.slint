@@ -223,10 +223,11 @@ export component FolderTab inherits Rectangle {
     // are the page's whole height.)
     property <length> top: -4px;
     // (Sideways: no strip, and the two panes share the tab's width, the folder a little the wider where there is room.)
-    // Where the page is too short for the folder's fifteen rows under the strip, the strip is over the library alone,
+    // Where the app has it so, or the page is too short for the folder's fifteen rows under the strip, the strip is over
+    // the library alone,
     // and the folder has the page's whole height beside them; its rows are closer where they must be, and where even so
     // they don't fit it is one column that scrolls, as a phone's.
-    property <bool> strip-aside: !Skin.handheld && root.height - root.top - 116px - 18px < 52px + 15 * (Layout.chip-row + 2px) + 8px;
+    property <bool> strip-aside: !Skin.handheld && (Layout.strip-aside || root.height - root.top - 116px - 18px < 52px + 15 * (Layout.chip-row + 2px) + 8px);
     property <length> strip-x: root.strip-aside ? root.pane-width + 24px : 0px;
     property <length> library-y: Held.sideways ? 0px : root.top + 104px + 12px;
     property <length> pane-y: root.strip-aside ? root.top : root.library-y;

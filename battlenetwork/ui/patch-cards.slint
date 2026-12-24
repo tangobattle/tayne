@@ -428,37 +428,47 @@ export component PatchCardsTab inherits Rectangle {
     property <length> top: -4px;
     // (Too narrow for the panels at the right as they are: the three share it.)
     property <bool> narrow: root.width < 1100px;
-    property <length> pane-y: Held.sideways ? 0px : root.top + 104px + 12px;
+    // Where the app has it so the strip is over the library and what the cards add up to, and the cards have the page's
+    // whole height. Narrower there, the strip has its two groups beside the card, and a refusal under its facts.
+    property <bool> strip-aside: !Skin.handheld && Layout.strip-aside;
+    property <length> strip-x: root.strip-aside ? root.library-x : 0px;
+    property <length> library-y: Held.sideways ? 0px : root.top + 104px + 12px;
+    property <length> pane-y: root.strip-aside ? root.top : root.library-y;
     // Three columns, as the NaviCust's: the build's cards, the library, and what the cards add up to (EFFECTS over
     // BUGS). (Sideways two: the cards, with what they add up to at the frame's foot, and the library.)
     property <length> pane-width: Held.sideways ? (root.width - 12px) / 2 + (root.width < 700px ? 0px : 24px) : root.narrow ? (root.width - 48px) * 0.36 : 500px;
     // (Down to 18 over the tab's foot, as the folder's: 482 at the reference window. Sideways, to the foot.)
-    property <length> pane-height: root.height - root.pane-y - (Held.sideways ? 0px : 18px);
+    property <length> pane-height: root.height - root.pane-y - (Held.sideways || root.strip-aside ? 0px : 18px);
     property <length> library-x: root.pane-width + (Held.sideways ? 12px : 24px);
     property <length> library-width: Held.sideways ? root.width - root.library-x : root.narrow ? (root.width - 48px) * 0.38 : 384px;
     property <length> side-x: root.library-x + root.library-width + 24px;
     property <length> side-width: self.width - root.side-x;
-    property <length> effects-height: (root.pane-height - 12px) / 2;
+    // (What the library, and the panels beside it, have of the height.)
+    property <length> library-height: root.pane-y + root.pane-height - root.library-y;
+    property <length> effects-height: (root.library-height - 12px) / 2;
     // A phone: the counts' box over the cards, and what they add up to under them, a line each.
     property <length> counts-height: 44px;
     property <length> lines-height: Skin.handheld ? 2 * 22px + 8px : 0px;
     // (The strip's right of the card's name: its two groups, and the place at the top right every tab's strip keeps for
     // a refusal or a problem, a third as wide as each, which the groups' lines end before, so neither runs into the
     // other whatever the language or the window's width.)
-    property <length> group-width: (root.width - 256px - 16px - 2 * 24px) / 3;
+    property <length> name-width: root.strip-aside ? 192px : 224px;
+    property <length> groups-x: root.strip-x + 16px + root.name-width + 16px;
+    property <length> group-width: root.strip-aside ? (root.width - root.groups-x - 16px - 24px) / 2 : (root.width - 256px - 16px - 2 * 24px) / 3;
 
     // ---- The strip: the card under the cursor.
     PanelBack {
-        x: 0;
+        x: root.strip-x;
         y: root.top;
+        width: parent.width - self.x;
         height: Skin.handheld ? 0px : 104px;
         visible: !Skin.handheld;
     }
 
     Text {
-        x: 16px;
+        x: root.strip-x + 16px;
         y: root.top + 12px;
-        width: 200px;
+        width: root.name-width;
         height: 14px;
         visible: !Skin.handheld;
         text: PatchCardsView.detail.number == "" ? "" : Words.numbered(PatchCardsView.detail.number);
@@ -470,9 +480,9 @@ export component PatchCardsTab inherits Rectangle {
     }
 
     Text {
-        x: 16px;
+        x: root.strip-x + 16px;
         y: root.top + 28px;
-        width: 224px;
+        width: root.name-width;
         height: 22px;
         visible: !Skin.handheld;
         text: PatchCardsView.detail.there ? PatchCardsView.detail.name : "";
@@ -485,9 +495,9 @@ export component PatchCardsTab inherits Rectangle {
     }
 
     Text {
-        x: 16px;
+        x: root.strip-x + 16px;
         y: root.top + 54px;
-        width: 224px;
+        width: root.name-width;
         height: 16px;
         visible: !Skin.handheld;
         text: PatchCardsView.detail.facts;
@@ -500,7 +510,7 @@ export component PatchCardsTab inherits Rectangle {
 
 
     GroupColumn {
-        x: 256px;
+        x: root.groups-x;
         y: root.top + 12px;
         width: root.group-width;
         height: 84px;
@@ -510,7 +520,7 @@ export component PatchCardsTab inherits Rectangle {
     }
 
     GroupColumn {
-        x: 256px + root.group-width + 24px;
+        x: root.groups-x + root.group-width + 24px;
         y: root.top + 12px;
         width: root.group-width;
         height: 84px;
@@ -522,9 +532,9 @@ export component PatchCardsTab inherits Rectangle {
     // (Why the card under the cursor can't go in, or why it wasn't put in: the strip's refusal, at its top right as
     // every tab's strip has it; else what the rules have against it.)
     Refusal {
-        x: 256px + 2 * (root.group-width + 24px);
-        y: root.top + 19px;
-        width: root.group-width;
+        x: root.strip-aside ? root.strip-x + 16px : root.groups-x + 2 * (root.group-width + 24px);
+        y: root.top + (root.strip-aside ? 76px : 19px);
+        width: root.strip-aside ? root.name-width : root.group-width;
         visible: !Skin.handheld;
         text: PatchCardsView.detail.problem;
         problem: PatchCardsView.detail.fault;
@@ -660,7 +670,7 @@ export component PatchCardsTab inherits Rectangle {
     if !Skin.handheld: Rectangle {
         PanelBack {
             x: root.side-x;
-            y: root.pane-y;
+            y: root.library-y;
             width: root.side-width;
             height: root.effects-height;
             accent: false;
@@ -668,14 +678,14 @@ export component PatchCardsTab inherits Rectangle {
 
         for line[i] in PatchCardsView.effects: EffectRow {
             x: root.side-x + 16px;
-            y: root.pane-y + 10px + i * 20px;
+            y: root.library-y + 10px + i * 20px;
             width: root.side-width - 32px;
             line: line;
         }
 
         PanelBack {
             x: root.side-x;
-            y: root.pane-y + root.effects-height + 12px;
+            y: root.library-y + root.effects-height + 12px;
             width: root.side-width;
             height: root.effects-height;
             accent: false;
@@ -683,7 +693,7 @@ export component PatchCardsTab inherits Rectangle {
 
         for line[i] in PatchCardsView.bugs: EffectRow {
             x: root.side-x + 16px;
-            y: root.pane-y + root.effects-height + 12px + 10px + i * 20px;
+            y: root.library-y + root.effects-height + 12px + 10px + i * 20px;
             width: root.side-width - 32px;
             line: line;
         }
@@ -724,9 +734,9 @@ export component PatchCardsTab inherits Rectangle {
     if !Skin.upright: Rectangle {
         library := CardsLibraryPane {
             x: root.library-x;
-            y: root.pane-y;
+            y: root.library-y;
             width: root.library-width;
-            height: root.pane-height;
+            height: root.library-height;
             titled: !Held.sideways;
         }
 
