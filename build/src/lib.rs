@@ -6,6 +6,10 @@
 //!
 //! Every crate that compiles markup which reaches tayne's needs this, one that only imports another crate's
 //! library too: Slint reads a library's markup again wherever it is used.
+//!
+//! And for an app's own build script, [`licenses`]: what the app is made of, for its About screen.
+
+pub mod licenses;
 
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};

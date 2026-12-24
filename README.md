@@ -17,7 +17,7 @@ The UI layer [Tango](https://github.com/tangobattle/tango) and Nettai share, for
 - `src/device.rs`: with the feature `device`, what an app asks of the device it runs on: to stay awake, a tap felt under the finger, and on Android how far the bars and the keyboard reach into the window, and what the keyboard types.
 - `android/`: the Kotlin those need in an Android app, its activity among it.
 - `battlenetwork/`: `tayne-battlenetwork`, the pages of a Battle Network build's editor that both apps have.
-- `build/`: `tayne-build`, which tells an app's build script where the markup is.
+- `build/`: `tayne-build`, which tells an app's build script where the markup is, and lists what the app is made of, with its licenses.
 
 ## Using it
 
