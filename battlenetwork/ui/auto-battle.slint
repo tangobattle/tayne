@@ -1,5 +1,5 @@
-// The auto battle data's page of a build's editor: the folder's shape. A strip across the top describes the chip under
-// the cursor, from either pane. Under it, framed, the data's places, grouped under their lists (in the game's words),
+// The auto battle data's page of a build's editor: the folder's shape. A strip at the right describes the chip under
+// the cursor, from either pane. Beside it, framed, the page's height, the data's places, grouped under their lists (in the game's words),
 // two columns of them, scrolled; beside it the library, an open list of the chips, with a search and a sort, from which a
 // place is filled. Or, where the game deals the places by how often each chip was used (`counted`), over which those
 // uses are typed.
@@ -303,16 +303,15 @@ component ChipsPane inherits Rectangle {
 
 export component AutoBattleTab inherits Rectangle {
     property <length> top: -4px;
-    // Where the app has it so the strip is over the library alone, and what is beside it has the page's whole height. The
-    // strip is narrower there: its description takes two lines, and a refusal is in that one's place.
-    property <bool> strip-aside: !Skin.handheld && Layout.strip-aside;
-    property <length> strip-x: root.strip-aside ? root.pane-width + 24px : 0px;
-    property <length> name-y: root.top + (root.strip-aside ? 10px : 19px);
+    // The strip is over the library alone, and what is beside it has the page's whole height. Its description takes two
+    // lines, and a refusal is in that one's place.
+    property <length> strip-x: root.pane-width + 24px;
+    property <length> name-y: root.top + 10px;
     property <length> library-y: Skin.handheld ? 0px : root.top + 104px + 12px;
-    property <length> pane-y: root.strip-aside ? root.top : root.library-y;
+    property <length> pane-y: Skin.handheld ? root.library-y : root.top;
     property <length> pane-width: Skin.upright ? self.width : Held.sideways ? (self.width - 12px) / 2 + 24px : self.width < 1100px ? min(528px, self.width / 2) : 528px;
-    // (On a desktop down to 18 over the tab's foot, as the folder's: 482 at the reference window.)
-    property <length> pane-height: Skin.handheld ? self.height : self.height - root.pane-y - (root.strip-aside ? 0px : 18px);
+    // (Down to the tab's foot, as the folder's.)
+    property <length> pane-height: self.height - root.pane-y;
     property <int> columns: Skin.handheld ? 1 : 2;
     // (A phone's line for what is wrong with the data, over the places.)
     property <length> phone-lead: 24px;
@@ -344,7 +343,7 @@ export component AutoBattleTab inherits Rectangle {
     Text {
         x: root.strip-x + 120px;
         y: root.name-y;
-        width: root.strip-aside ? parent.width - self.x - 16px : root.width / 2 - 120px;
+        width: parent.width - self.x - 16px;
         height: 20px;
         visible: !Skin.handheld;
         text: AutoBattleView.detail.name;
@@ -359,8 +358,8 @@ export component AutoBattleTab inherits Rectangle {
     // (Why what was asked of the place under the cursor wasn't done: the strip's refusal; else what the rules have
     // against it.)
     Refusal {
-        x: root.strip-aside ? root.strip-x + 120px : root.width / 2;
-        y: root.name-y + (root.strip-aside ? 24px : 0px);
+        x: root.strip-x + 120px;
+        y: root.name-y + 24px;
         width: root.width - self.x - 16px;
         visible: !Skin.handheld;
         text: AutoBattleView.detail.problem;
@@ -373,21 +372,21 @@ export component AutoBattleTab inherits Rectangle {
         x: root.strip-x + 120px;
         y: root.name-y + 24px;
         width: parent.width - self.x - 16px;
-        height: root.strip-aside ? 36px : 18px;
-        visible: !Skin.handheld && !(root.strip-aside && (AutoBattleView.detail.problem != "" || AutoBattleView.detail.fault != ""));
+        height: 36px;
+        visible: !Skin.handheld && !(AutoBattleView.detail.problem != "" || AutoBattleView.detail.fault != "");
         text: AutoBattleView.detail.description;
         color: Skin.muted;
         font-family: Skin.body;
         font-size: 13px;
         vertical-alignment: center;
-        wrap: root.strip-aside ? TextWrap.word-wrap : TextWrap.no-wrap;
+        wrap: TextWrap.word-wrap;
         overflow: elide;
     }
 
     // (A chip with no element, a Program Advance, has its facts where the element would be.)
     HorizontalLayout {
         x: root.strip-x + (root.has-element ? 120px : 104px);
-        y: root.name-y + (root.strip-aside ? 66px : 50px);
+        y: root.name-y + 66px;
         width: parent.width - root.strip-x - 136px;
         height: 16px;
         visible: !Skin.handheld;

@@ -221,7 +221,7 @@ export global NavicustView {
     // What the game's rules have against the NaviCust (a placed program, or the whole), the first and "+n more": said on
     // a phone's line under the key and its sheet's title's line; and what the build's
     // problems have against the program
-    // the strip describes, the ruleset's among them, at its top right where nothing was refused. A program a problem is
+    // the strip describes, the ruleset's among them, in its description's place where nothing was refused. A program a problem is
     // about has its name red.
     in property <string> problems;
     in property <string> fault;
@@ -1096,14 +1096,12 @@ export component NavicustTab inherits Rectangle {
     property <length> grid-x: (root.board-width - root.grid-width) / 2;
     property <length> grid-y: root.pad-y;
     property <length> board-height: NavicustView.board ? root.grid-width + 2 * root.pad-y : 0px;
-    // (Under the strip, as the folder's panes are; a phone has no strip.)
+    // (What is beside the board is under the strip, as the folder's library is; a phone has no strip.)
     property <length> top: -4px;
     property <length> body-y: Skin.handheld ? 0px : root.top + 104px + 12px;
-    // Where the app has it so, or the effects and the bugs aren't said (the list takes their room), the strip is over
-    // what is beside the board alone, and the board has the page's whole height.
-    property <bool> strip-aside: !Skin.handheld && (Layout.strip-aside || !NavicustView.has-effects);
-    property <length> strip-x: root.strip-aside ? root.list-x : 0px;
-    property <length> board-y: root.strip-aside ? root.top : root.body-y;
+    // The strip is over what is beside the board alone, and the board has the page's whole height.
+    property <length> strip-x: root.list-x;
+    property <length> board-y: Skin.handheld ? root.body-y : root.top;
     // The board's pane's header, as the folder's and the cards' panes have: NAVICUST, and CLEAR at its right end.
     property <length> head-height: NavicustView.board ? (Skin.handheld ? 36px : 44px) : 0px;
     property <length> board-top: root.board-y + root.head-height;
@@ -1129,11 +1127,11 @@ export component NavicustTab inherits Rectangle {
     // ---- The strip: the program under the cursor (or the pointer): where it compresses into another shape, its
     // compressed shape then its whole one, each over its word (else its one shape); its name in its color, the game's
     // description of it, and the colors it comes in, the row's outlined.
-    property <length> shape-width: root.strip-aside ? 96px : 120px;
+    property <length> shape-width: 96px;
     property <bool> two-shapes: NavicustView.detail.compressed-columns > 0;
     property <length> words-x: root.strip-x + 16px + 2 * root.shape-width + 8px + 16px;
-    // (Beside the board the strip is narrower, and its description takes two lines.)
-    property <length> name-y: root.top + (root.strip-aside ? 10px : 19px);
+    // (Its description takes two lines.)
+    property <length> name-y: root.top + 10px;
     // The color bar is after the title, on its line.
     property <length> bar-x: board-title.x + board-title.preferred-width + 16px;
     // (The screenshot pass is told if the bar runs into CLEAR.)
@@ -1235,7 +1233,7 @@ export component NavicustTab inherits Rectangle {
     Text {
         x: root.words-x + 26px;
         y: root.name-y;
-        width: root.strip-aside ? parent.width - self.x - 16px : parent.width / 2 - self.x - 8px;
+        width: parent.width - self.x - 16px;
         height: 20px;
         visible: !Skin.handheld;
         text: NavicustView.detail.name;
@@ -1251,20 +1249,20 @@ export component NavicustTab inherits Rectangle {
         x: root.words-x;
         y: root.name-y + 24px;
         width: parent.width - self.x - 16px;
-        height: root.strip-aside ? 36px : 18px;
-        visible: !Skin.handheld && !(root.strip-aside && (NavicustView.notice != "" || NavicustView.fault != ""));
+        height: 36px;
+        visible: !Skin.handheld && !(NavicustView.notice != "" || NavicustView.fault != "");
         text: NavicustView.detail.description;
         color: Skin.muted;
         font-family: Skin.body;
         font-size: 13px;
         vertical-alignment: center;
-        wrap: root.strip-aside ? TextWrap.word-wrap : TextWrap.no-wrap;
+        wrap: TextWrap.word-wrap;
         overflow: elide;
     }
 
     HorizontalLayout {
         x: root.words-x;
-        y: root.name-y + (root.strip-aside ? 64px : 50px);
+        y: root.name-y + 64px;
         width: parent.width - self.x - 16px;
         height: 16px;
         visible: !Skin.handheld && NavicustView.detail.there;
@@ -1464,12 +1462,12 @@ export component NavicustTab inherits Rectangle {
         column: Held.sideways;
     }
 
-    // (Why the piece in hand couldn't be put down: the strip's refusal, at its top right as every tab's strip has it;
-    // else what the rules have against the program it describes. The narrower strip has it in the description's place.
+    // (Why the piece in hand couldn't be put down: the strip's refusal, in its description's place; else what the
+    // rules have against the program it describes.
     // A phone has no strip: its line is under the key.)
     Refusal {
-        x: root.strip-aside ? root.words-x : root.width / 2;
-        y: root.strip-aside ? root.name-y + 24px : root.top + 19px;
+        x: root.words-x;
+        y: root.name-y + 24px;
         width: root.width - self.x - 16px;
         visible: !Skin.handheld;
         text: NavicustView.notice;

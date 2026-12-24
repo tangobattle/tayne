@@ -223,24 +223,21 @@ export component FolderTab inherits Rectangle {
     // are the page's whole height.)
     property <length> top: -4px;
     // (Sideways: no strip, and the two panes share the tab's width, the folder a little the wider where there is room.)
-    // Where the app has it so, or the page is too short for the folder's fifteen rows under the strip, the strip is over
-    // the library alone,
-    // and the folder has the page's whole height beside them; its rows are closer where they must be, and where even so
-    // they don't fit it is one column that scrolls, as a phone's.
-    property <bool> strip-aside: !Skin.handheld && (Layout.strip-aside || root.height - root.top - 116px - 18px < 52px + 15 * (Layout.chip-row + 2px) + 8px);
-    property <length> strip-x: root.strip-aside ? root.pane-width + 24px : 0px;
+    // The strip is over the library alone, and the folder has the page's whole height beside them: its rows are as far
+    // apart as fill it, up to a point, closer where they must be, and where even so they don't fit it is one column that
+    // scrolls, as a phone's.
+    property <length> strip-x: root.pane-width + 24px;
     property <length> library-y: Held.sideways ? 0px : root.top + 104px + 12px;
-    property <length> pane-y: root.strip-aside ? root.top : root.library-y;
-    property <length> slot-pitch: min(Layout.chip-row + 2px, floor((root.pane-height - 60px) / 15 / 1px) * 1px);
+    property <length> pane-y: Skin.handheld ? root.library-y : root.top;
+    property <length> slot-pitch: min(Layout.chip-row + 10px, floor((root.pane-height - 60px) / 15 / 1px) * 1px);
     property <bool> columns: !Skin.handheld && root.slot-pitch >= 20px;
-    // (Beside the folder the strip is narrower: its description takes two lines, and why a mark wasn't made is said in
+    // (The strip's description takes two lines, and why a mark wasn't made is said in
     // that one's place.)
-    property <length> name-y: root.top + (root.strip-aside ? 10px : 19px);
+    property <length> name-y: root.top + 10px;
     property <length> words-x: root.strip-x + 120px;
     property <length> pane-width: Held.sideways ? (root.width - 12px) / 2 + (root.width < 700px ? 0px : 24px) : 528px;
-    // The panes run down to 18 over the tab's foot (482 tall at the reference window: the folder's fifteen rows and
-    // its header); the library's list fills its pane. (Sideways, to the tab's foot.)
-    property <length> pane-height: root.height - root.pane-y - (Held.sideways || root.strip-aside ? 0px : 18px);
+    // The panes run down to the tab's foot; the library's list fills its pane.
+    property <length> pane-height: root.height - root.pane-y;
     property <length> slot-width: (root.pane-width - 24px - 12px) / 2;
     // A phone: the counts' box, its last line kept for what is wrong with the folder, and the folder in one column
     // under it.
@@ -288,11 +285,10 @@ export component FolderTab inherits Rectangle {
         image-rendering: pixelated;
     }
 
-    // (The name and code end where the strip's top right, the refusal's and the problem's, begins.)
     HorizontalLayout {
         x: root.words-x;
         y: root.name-y;
-        width: max(0px, root.strip-aside ? root.width - self.x - 16px : root.width / 2 - self.x - 8px);
+        width: max(0px, root.width - self.x - 16px);
         height: 20px;
         visible: !Skin.handheld;
         spacing: 6px;
@@ -320,8 +316,8 @@ export component FolderTab inherits Rectangle {
     // (Why the mark asked of the entry under the cursor wasn't made: the strip's refusal; else what the rules have
     // against it.)
     Refusal {
-        x: root.strip-aside ? root.words-x : root.width / 2;
-        y: root.name-y + (root.strip-aside ? 24px : 0px);
+        x: root.words-x;
+        y: root.name-y + 24px;
         width: root.width - self.x - 16px;
         visible: !Skin.handheld;
         text: FolderView.detail.problem;
@@ -334,20 +330,20 @@ export component FolderTab inherits Rectangle {
         x: root.words-x;
         y: root.name-y + 24px;
         width: parent.width - self.x - 16px;
-        height: root.strip-aside ? 36px : 18px;
-        visible: !Skin.handheld && !(root.strip-aside && (FolderView.detail.problem != "" || FolderView.detail.fault != ""));
+        height: 36px;
+        visible: !Skin.handheld && !(FolderView.detail.problem != "" || FolderView.detail.fault != "");
         text: FolderView.detail.description;
         color: Skin.muted;
         font-family: Skin.body;
         font-size: 13px;
         vertical-alignment: center;
-        wrap: root.strip-aside ? TextWrap.word-wrap : TextWrap.no-wrap;
+        wrap: TextWrap.word-wrap;
         overflow: elide;
     }
 
     HorizontalLayout {
         x: root.words-x;
-        y: root.name-y + (root.strip-aside ? 66px : 50px);
+        y: root.name-y + 66px;
         width: parent.width - self.x - 16px;
         height: 16px;
         visible: !Skin.handheld;

@@ -1,6 +1,6 @@
-// The patch cards' page of a build's editor: the folder's shape. A strip across the top lays the card under the cursor
+// The patch cards' page of a build's editor: the folder's shape. A strip at the right lays the card under the cursor
 // (or the pointer) out, from either pane: its number, its name, its MB or its slot, why it can't go in (in the error
-// red), and its lines in two groups, a bug's purple. Under it, framed, what the build holds: its cards in their order (a
+// red), and its lines in two groups, a bug's purple. Beside it, framed, what the build holds: its cards in their order (a
 // game with slots: each slot by its name, with its card or Empty), each a row as the folder's entries are; their count
 // and MB in the header. Beside it the library, an open list, with a search and a sort; and at the right what the cards
 // add up to, EFFECTS over BUGS, as the NaviCust's.
@@ -428,17 +428,16 @@ export component PatchCardsTab inherits Rectangle {
     property <length> top: -4px;
     // (Too narrow for the panels at the right as they are: the three share it.)
     property <bool> narrow: root.width < 1100px;
-    // Where the app has it so the strip is over the library and what the cards add up to, and the cards have the page's
-    // whole height. Narrower there, the strip has its two groups beside the card, and a refusal under its facts.
-    property <bool> strip-aside: !Skin.handheld && Layout.strip-aside;
-    property <length> strip-x: root.strip-aside ? root.library-x : 0px;
+    // The strip is over the library and what the cards add up to, and the cards have the page's whole height. It has its
+    // two groups beside the card, and a refusal under the card's facts.
+    property <length> strip-x: root.library-x;
     property <length> library-y: Held.sideways ? 0px : root.top + 104px + 12px;
-    property <length> pane-y: root.strip-aside ? root.top : root.library-y;
+    property <length> pane-y: Skin.handheld ? root.library-y : root.top;
     // Three columns, as the NaviCust's: the build's cards, the library, and what the cards add up to (EFFECTS over
     // BUGS). (Sideways two: the cards, with what they add up to at the frame's foot, and the library.)
     property <length> pane-width: Held.sideways ? (root.width - 12px) / 2 + (root.width < 700px ? 0px : 24px) : root.narrow ? (root.width - 48px) * 0.36 : 500px;
-    // (Down to 18 over the tab's foot, as the folder's: 482 at the reference window. Sideways, to the foot.)
-    property <length> pane-height: root.height - root.pane-y - (Held.sideways || root.strip-aside ? 0px : 18px);
+    // (Down to the tab's foot, as the folder's.)
+    property <length> pane-height: root.height - root.pane-y;
     property <length> library-x: root.pane-width + (Held.sideways ? 12px : 24px);
     property <length> library-width: Held.sideways ? root.width - root.library-x : root.narrow ? (root.width - 48px) * 0.38 : 384px;
     property <length> side-x: root.library-x + root.library-width + 24px;
@@ -449,12 +448,11 @@ export component PatchCardsTab inherits Rectangle {
     // A phone: the counts' box over the cards, and what they add up to under them, a line each.
     property <length> counts-height: 44px;
     property <length> lines-height: Skin.handheld ? 2 * 22px + 8px : 0px;
-    // (The strip's right of the card's name: its two groups, and the place at the top right every tab's strip keeps for
-    // a refusal or a problem, a third as wide as each, which the groups' lines end before, so neither runs into the
-    // other whatever the language or the window's width.)
-    property <length> name-width: root.strip-aside ? 192px : 224px;
+    // (The strip has the card's name, its facts and a refusal or a problem in one column, and its two groups share the
+    // rest, so none runs into another whatever the language or the window's width.)
+    property <length> name-width: clamp((root.width - root.strip-x) * 0.34, 192px, 224px);
     property <length> groups-x: root.strip-x + 16px + root.name-width + 16px;
-    property <length> group-width: root.strip-aside ? (root.width - root.groups-x - 16px - 24px) / 2 : (root.width - 256px - 16px - 2 * 24px) / 3;
+    property <length> group-width: (root.width - root.groups-x - 16px - 24px) / 2;
 
     // ---- The strip: the card under the cursor.
     PanelBack {
@@ -529,12 +527,12 @@ export component PatchCardsTab inherits Rectangle {
         lines: PatchCardsView.detail.second;
     }
 
-    // (Why the card under the cursor can't go in, or why it wasn't put in: the strip's refusal, at its top right as
-    // every tab's strip has it; else what the rules have against it.)
+    // (Why the card under the cursor can't go in, or why it wasn't put in: the strip's refusal, under the card's
+    // facts; else what the rules have against it.)
     Refusal {
-        x: root.strip-aside ? root.strip-x + 16px : root.groups-x + 2 * (root.group-width + 24px);
-        y: root.top + (root.strip-aside ? 76px : 19px);
-        width: root.strip-aside ? root.name-width : root.group-width;
+        x: root.strip-x + 16px;
+        y: root.top + 76px;
+        width: root.name-width;
         visible: !Skin.handheld;
         text: PatchCardsView.detail.problem;
         problem: PatchCardsView.detail.fault;

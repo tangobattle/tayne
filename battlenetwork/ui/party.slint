@@ -1,7 +1,7 @@
 // The party's page of a build's editor: the navi's partners, each with the programs filling its PartyCust gauge. A
 // two-level list, and a library that follows it: for a navi's slot it lists navis, for a program's, programs.
 //
-// - the strip across the top describes what is under the cursor (or the pointer): a program (its name, its slots and
+// - the strip at the right, over the library, describes what is under the cursor (or the pointer): a program (its name, its slots and
 //   whether they fit, what it does, its kind) or a navi (its version; its HP, buster attack, special chip attack and
 //   its gauge's slots, what its programs add to them, and its element, its icon a stat's value);
 // - at the left, framed, PARTY, its counts in its head as the folder's are (Partners, Navi changes) and CLEAR at its
@@ -394,20 +394,19 @@ export component PartyTab inherits Rectangle {
     property <bool> bare: Skin.handheld;
     property <length> top: -4px;
     property <length> strip: root.bare ? 0px : 104px;
-    // Where the app has it so the strip is over the library alone, and what is beside it has the page's whole height. The
-    // strip is narrower there: its description takes two lines, and a refusal is in that one's place.
-    property <bool> strip-aside: !root.bare && Layout.strip-aside;
-    property <length> strip-x: root.strip-aside ? root.pane-width + 24px : 0px;
-    property <length> name-y: root.top + (root.strip-aside ? 10px : 19px);
+    // The strip is over the library alone, and what is beside it has the page's whole height. Its description takes two
+    // lines, and a refusal is in that one's place.
+    property <length> strip-x: root.pane-width + 24px;
+    property <length> name-y: root.top + 10px;
     property <bool> refused: PartyView.detail.problem != "" || PartyView.detail.fault != "";
     property <[string]> stat-labels: [Words.hp, Words.attack];
     // PARTY at the left (on a phone, the tab's width), the library at the right: as the Patch cards tab's panes, the
-    // strip and the two panes and their gaps the page's whole height (on a desktop down to 18 over the tab's foot);
+    // strip and the two panes and their gaps the page's whole height;
     // the slots a list in PARTY, which scrolls in it.
     property <length> library-y: root.bare ? 0px : root.top + root.strip + 12px;
-    property <length> pane-y: root.strip-aside ? root.top : root.library-y;
+    property <length> pane-y: root.bare ? root.library-y : root.top;
     property <length> pane-width: root.phone ? root.width : Held.sideways ? (root.width - 12px) / 2 + 24px : root.width < 1100px ? min(560px, root.width / 2) : 560px;
-    property <length> pane-height: root.phone ? root.height - 12px - 44px : Held.sideways ? root.height : root.height - root.pane-y - (root.strip-aside ? 0px : 18px);
+    property <length> pane-height: root.phone ? root.height - 12px - 44px : root.height - root.pane-y;
     property <length> head: root.bare ? 64px : 44px;
     property <length> pitch: Layout.list-row + Layout.list-gap;
     // A drag in PARTY's slots (a slot of its own, `slots-on`; a library's row, `slots-filling`): where it would land
@@ -451,11 +450,10 @@ export component PartyTab inherits Rectangle {
         size: min(14px, floor(84px / max(1, PartyView.most-blocks) / 1px) * 1px);
     }
 
-    // (The name ends where the strip's top right, the refusal's and the problem's, begins.)
     HorizontalLayout {
         x: root.strip-x + 120px;
         y: root.name-y;
-        width: max(0px, root.strip-aside ? root.width - self.x - 16px : root.width / 2 - 120px - 8px);
+        width: max(0px, root.width - self.x - 16px);
         height: 20px;
         visible: !root.bare;
         spacing: 6px;
@@ -479,8 +477,8 @@ export component PartyTab inherits Rectangle {
     // (Why what was asked of what it describes wasn't done: the strip's refusal; else what the rules have against
     // it.)
     Refusal {
-        x: root.strip-aside ? root.strip-x + 120px : root.width / 2;
-        y: root.name-y + (root.strip-aside ? 24px : 0px);
+        x: root.strip-x + 120px;
+        y: root.name-y + 24px;
         width: root.width - self.x - 16px;
         visible: !root.bare;
         text: PartyView.detail.problem;
@@ -493,14 +491,14 @@ export component PartyTab inherits Rectangle {
         x: root.strip-x + 120px;
         y: root.name-y + 24px;
         width: root.width - self.x - 16px;
-        height: root.strip-aside ? 36px : 18px;
-        visible: !root.bare && PartyView.detail.stats.length == 0 && !(root.strip-aside && root.refused);
+        height: 36px;
+        visible: !root.bare && PartyView.detail.stats.length == 0 && !root.refused;
         text: Words.join(PartyView.detail.description);
         color: Skin.muted;
         font-family: Skin.body;
         font-size: 13px;
         vertical-alignment: center;
-        wrap: root.strip-aside ? TextWrap.word-wrap : TextWrap.no-wrap;
+        wrap: TextWrap.word-wrap;
         overflow: elide;
     }
 
@@ -511,7 +509,7 @@ export component PartyTab inherits Rectangle {
         y: root.name-y + 24px;
         width: root.width - root.strip-x - 136px;
         height: 18px;
-        visible: !root.bare && !(root.strip-aside && root.refused);
+        visible: !root.bare && !root.refused;
         spacing: 18px;
         alignment: start;
         for stat[i] in PartyView.detail.stats: HorizontalLayout {
@@ -569,7 +567,7 @@ export component PartyTab inherits Rectangle {
     // (A program's facts: its slots, its kind, whether it fits.)
     HorizontalLayout {
         x: root.strip-x + 120px;
-        y: root.name-y + (root.strip-aside ? 66px : 50px);
+        y: root.name-y + 66px;
         width: root.width - root.strip-x - 136px;
         height: 16px;
         visible: !root.bare;
