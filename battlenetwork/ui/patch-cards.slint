@@ -52,9 +52,10 @@ export struct PatchCardRow {
 
 // The card under the cursor, for the strip: its number, name and facts (its MB, its slot), why it can't go in
 // (`problem`, a refusal) or what the game's rules have against it (`fault`), and its lines in its two groups under
-// their titles.
+// their titles. `picture`, the card as it was printed, where the app has one.
 export struct PatchCardDetail {
     there: bool,
+    picture: image,
     number: string,
     name: string,
     facts: string,
@@ -116,6 +117,8 @@ export global PatchCardsView {
     in property <bool> in-library;
     // The cursor is on a card of the library that is in: Confirm (and Del) take it out again.
     in property <bool> on-installed;
+    // The strip's card large over the window (`PatchCardLarge`), or nothing.
+    in property <image> large;
 
 }
 
@@ -457,7 +460,10 @@ export component PatchCardsTab inherits Rectangle {
     // (The strip has the card's name, its facts and a refusal or a problem in one column, and its two groups share the
     // rest, so none runs into another whatever the language or the window's width.)
     property <length> name-width: clamp((root.width - root.strip-x) * 0.34, 192px, 224px);
-    property <length> groups-x: root.strip-x + 16px + root.name-width + 16px;
+    // (The card's picture is before its name, where the strip has room for it.)
+    property <bool> pictured: !Skin.handheld && PatchCardsView.detail.picture.width > 0 && root.width - root.strip-x >= 600px;
+    property <length> words-x: root.strip-x + (root.pictured ? 10px + 138px + 14px : 16px);
+    property <length> groups-x: root.words-x + root.name-width + 16px;
     property <length> group-width: (root.width - root.groups-x - 16px - 24px) / 2;
 
     // ---- The strip: the card under the cursor.
@@ -469,8 +475,23 @@ export component PatchCardsTab inherits Rectangle {
         visible: !Skin.handheld;
     }
 
+    // (A click on it shows it large.)
+    if root.pictured: Image {
+        x: root.strip-x + 10px;
+        y: root.top + 9.5px;
+        width: 138px;
+        height: 85px;
+        source: PatchCardsView.detail.picture;
+        TouchArea {
+            mouse-cursor: MouseCursor.pointer;
+            clicked => {
+                Nav.activate(Control.card-large, 1);
+            }
+        }
+    }
+
     Text {
-        x: root.strip-x + 16px;
+        x: root.words-x;
         y: root.top + 12px;
         width: root.name-width;
         height: 14px;
@@ -484,7 +505,7 @@ export component PatchCardsTab inherits Rectangle {
     }
 
     Text {
-        x: root.strip-x + 16px;
+        x: root.words-x;
         y: root.top + 28px;
         width: root.name-width;
         height: 22px;
@@ -499,7 +520,7 @@ export component PatchCardsTab inherits Rectangle {
     }
 
     Text {
-        x: root.strip-x + 16px;
+        x: root.words-x;
         y: root.top + 54px;
         width: root.name-width;
         height: 16px;
@@ -536,7 +557,7 @@ export component PatchCardsTab inherits Rectangle {
     // (Why the card under the cursor can't go in, or why it wasn't put in: the strip's refusal, under the card's
     // facts; else what the rules have against it.)
     Refusal {
-        x: root.strip-x + 16px;
+        x: root.words-x;
         y: root.top + 76px;
         width: root.name-width;
         visible: !Skin.handheld;
@@ -776,6 +797,30 @@ export component PatchCardsTab inherits Rectangle {
             duration: Skin.quick;
             easing: ease-out;
         }
+    }
+}
+
+// The strip's card large, over the window: a click anywhere shuts it. (The app shows it while `PatchCardsView.large` is
+// a picture, and shuts it at a key.)
+export component PatchCardLarge inherits Rectangle {
+    property <float> shape: PatchCardsView.large.width / max(1, PatchCardsView.large.height);
+    arrive := Tween { }
+
+    Rectangle {
+        background: Skin.shade;
+        opacity: arrive.t;
+        TouchArea {
+            clicked => {
+                Nav.activate(Control.card-large, 0);
+            }
+        }
+    }
+
+    Image {
+        width: min(860px, root.width - 64px, (root.height - 64px) * root.shape);
+        height: self.width / root.shape;
+        opacity: arrive.t;
+        source: PatchCardsView.large;
     }
 }
 
