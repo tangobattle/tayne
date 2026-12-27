@@ -78,6 +78,14 @@ export global ChipTone {
     }
 }
 
+// A chip's code: the mono face has its star (any code) up at its capitals' tops, so it is drawn this much of its size
+// lower, at their middle.
+export global CodeText {
+    public pure function drop(code: string) -> float {
+        return code == "*" ? 0.18 : 0;
+    }
+}
+
 // A folder's entry marked: its Regular chip, or one of its two tag chips.
 export enum ChipMark {
     none,
@@ -223,7 +231,9 @@ export component ChipRow inherits Rectangle {
 
     Text {
         x: root.code-x;
+        y: CodeText.drop(root.chip.code) * self.font-size;
         width: 18px;
+        height: parent.height;
         text: root.chip.code;
         color: Colors.code;
         font-family: Skin.mono;
@@ -546,13 +556,18 @@ export component ChipStrip inherits Rectangle {
             overflow: elide;
         }
 
-        Text {
-            text: root.detail.code;
-            color: Colors.code;
-            font-family: Skin.mono;
-            font-size: 16px;
-            font-weight: 700;
-            vertical-alignment: center;
+        Rectangle {
+            width: code.preferred-width;
+            code := Text {
+                y: CodeText.drop(root.detail.code) * self.font-size;
+                height: parent.height;
+                text: root.detail.code;
+                color: Colors.code;
+                font-family: Skin.mono;
+                font-size: 16px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
         }
     }
 
@@ -715,7 +730,9 @@ export component ChipLibraryRow inherits Rectangle {
 
     Text {
         x: root.code-x;
+        y: CodeText.drop(root.line.code) * self.font-size;
         width: 18px;
+        height: parent.height;
         visible: root.coded;
         text: root.line.code;
         color: Colors.code;
