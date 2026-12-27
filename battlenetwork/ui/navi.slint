@@ -21,7 +21,7 @@ import { PanelBack } from "@tayne/panels.slint";
 import { ScrollPage } from "@tayne/scroll.slint";
 import { ArrowDown, Cut } from "@tayne/shapes.slint";
 import { Label, ProblemNote } from "@tayne/text.slint";
-import { AllNone, Held, StatLine, VersionTag } from "parts.slint";
+import { AllNone, Face, Held, StatLine, VersionTag } from "parts.slint";
 
 // One of the game's navis: its name, its face, whether it is the build's, and whether the ruleset the player plays
 // by doesn't allow it.
@@ -166,15 +166,13 @@ component NaviCardView inherits Rectangle {
         line: root.navi.chosen ? Skin.cursor : Skin.line;
     }
 
-    Image {
+    Face {
         visible: !root.pictured;
         x: (parent.width - self.width) / 2;
         y: root.pad + (parent.height - 2 * root.pad - 24px - self.height) / 2;
         width: root.face-width;
         height: root.face-width / 2;
         source: root.navi.face;
-        image-fit: contain;
-        image-rendering: pixelated;
         opacity: root.navi.banned && !root.navi.chosen ? 0.5 : 1;
     }
 
@@ -248,14 +246,12 @@ component FormRow inherits Rectangle {
         }
     }
 
-    face := Image {
+    face := Face {
         x: 32px;
         y: (parent.height - self.height) / 2;
         width: 2 * root.face-height;
         height: root.face-height;
         source: root.form.face;
-        image-fit: contain;
-        image-rendering: pixelated;
         opacity: root.form.chosen ? 1 : 0.45;
     }
 
@@ -546,15 +542,13 @@ export component NaviTab inherits Rectangle {
         visible: Skin.upright;
     }
 
-    Image {
+    Face {
         x: root.panel-x + root.pad;
         y: root.pad;
         width: Skin.handheld ? 64px : 96px;
         height: self.width / 2;
         visible: NaviView.portrait-art == "";
         source: NaviView.face;
-        image-fit: contain;
-        image-rendering: pixelated;
     }
 
     if NaviView.portrait-art != "": Image {

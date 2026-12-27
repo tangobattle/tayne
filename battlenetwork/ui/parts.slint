@@ -22,6 +22,13 @@ export global Held {
     out property <bool> sideways: Skin.handheld && !Skin.upright;
 }
 
+// A navi's or a form's face, twice as wide as it is high: the game's, by its pixels, or art of it that is larger than
+// that (the game's is 32 by 16).
+export component Face inherits Image {
+    image-fit: contain;
+    image-rendering: self.source.width > 32 ? ImageRendering.smooth : ImageRendering.pixelated;
+}
+
 // A version's tag: the version's name as the game's strings have it, in capitals, in the version's own color
 // (the game's builds data's groups state both: `crate::builds::Kit::version_tags`). No text: no tag.
 export struct VersionTag {

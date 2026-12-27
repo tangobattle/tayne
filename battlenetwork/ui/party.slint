@@ -38,7 +38,7 @@ import { Drag, Nav } from "@tayne/nav.slint";
 import { PanelBack } from "@tayne/panels.slint";
 import { ListView, RowTouch } from "@tayne/scroll.slint";
 import { Label, ProblemNote, Refusal } from "@tayne/text.slint";
-import { CountBox, Held, LibraryHead, LibraryRowLook, StatLine, VersionMark, VersionTag } from "parts.slint";
+import { CountBox, Face, Held, LibraryHead, LibraryRowLook, StatLine, VersionMark, VersionTag } from "parts.slint";
 
 // A row of the library or a program of a partner's: its name, a note beside it (a partner's held back by the build's
 // ruleset: `bad`, "Not allowed") or why it won't go in (`why`, the row greyed), and what leads it: a program's blocks in
@@ -188,14 +188,12 @@ component ProgramLine inherits Rectangle {
         bad: root.row-data.why != "" || root.row-data.bad;
         end: root.navi ? "" : root.row-data.blocks;
         dx: root.dx;
-        if root.navi: Image {
+        if root.navi: Face {
             x: 0;
             y: (parent.height - 16px) / 2;
             width: 32px;
             height: 16px;
             source: root.row-data.face;
-            image-fit: contain;
-            image-rendering: pixelated;
             opacity: root.row-data.why != "" ? 0.4 : 1;
         }
         if !root.navi: Blocks {
@@ -270,14 +268,12 @@ component RowsList inherits Rectangle {
 // as "10/10". (Its HP is the strip's.)
 component HeadLine inherits Rectangle {
     in property <PartySlot> slot;
-    Image {
+    Face {
         x: 8px;
         y: (root.height - 16px) / 2;
         width: 32px;
         height: 16px;
         source: root.slot.face;
-        image-fit: contain;
-        image-rendering: pixelated;
     }
 
     property <length> name-room: max(0px, gauge.x - 16px - name.x);
@@ -428,15 +424,13 @@ export component PartyTab inherits Rectangle {
         visible: !root.bare;
     }
 
-    Image {
+    Face {
         x: root.strip-x + 18px;
         y: root.top + 20px;
         width: 84px;
         height: 42px;
         visible: !root.bare && PartyView.detail.there && PartyView.detail.blocks == 0;
         source: PartyView.detail.face;
-        image-fit: contain;
-        image-rendering: pixelated;
     }
 
     // (As large as the face's box takes the most a program fills: 14 a block, or less.)
