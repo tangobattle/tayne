@@ -30,6 +30,8 @@ export struct NaviCard {
     face: image,
     chosen: bool,
     banned: bool,
+    // What `NaviView.portrait` has its art by, filling the card in its face's stead (empty: it has none).
+    art: string,
 }
 
 // One of the build's choices the build's navi has: its presets by name, in capitals ("LIGHT", "DARK"), the one the
@@ -63,6 +65,8 @@ export struct NaviForm {
     span: int,
     all: bool,
     none: bool,
+    // What `NaviView.portrait` has its art by, on its tile (empty: it has none).
+    art: string,
 }
 
 // A fact of forms the build chooses: its name in capitals ("CROSSES"), how many it has of its room ("3/5"; none for
@@ -85,6 +89,8 @@ export struct NaviFormGroup {
     set: int,
     all: bool,
     none: bool,
+    // Its forms' tiles are half as tall again as the others', filled with their art (where the forms are tiles).
+    scenes: bool,
 }
 
 // What the page shows: the app sets these.
@@ -109,6 +115,17 @@ export global NaviView {
     // for whom the note says so.
     in property <string> own;
     in property <bool> other-navi;
+    // Art of the navis and their forms, where the app has some: `art` says whose, `width` by `height`, its left side
+    // slanted in by `slant` at its top, its bottom right corner cut off by `corner`, and `faint` of one not chosen; made
+    // at `pixels` display pixels a unit. (`portrait-art`: the build's navi's, in the panel's face's stead.)
+    pure callback portrait(art: string, width: length, height: length, slant: length, corner: length, faint: bool, pixels: float) -> image;
+    in property <float> pixels: 1;
+    in property <string> portrait-art;
+    // The forms are tiles with their art and not rows: then how many rows of tiles there are over all the groups (one of
+    // scenes counts for one and a half), and how many heads over them.
+    in property <bool> tiles;
+    in property <float> tile-rows;
+    in property <int> tile-heads;
 }
 
 // A navi's card: its face over its name. The build's is lit. (In the tab's grid, and in a phone's sheet: its controls'
@@ -125,7 +142,32 @@ component NaviCardView inherits Rectangle {
         line: root.navi.chosen ? Skin.cursor : Skin.line;
     }
 
+    property <bool> pictured: root.navi.art != "";
+    if root.pictured: Image {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        source: NaviView.portrait(root.navi.art, self.width, self.height, 0px, 8px, root.navi.banned && !root.navi.chosen, NaviView.pixels);
+    }
+
+    // (Its name's ground, over the art, and its line over both.)
+    if root.pictured: Cut {
+        y: parent.height - self.height;
+        height: 31px;
+        cut: 9px;
+        background: Skin.panel.with-alpha(0.88);
+        line: transparent;
+    }
+
+    if root.pictured: Cut {
+        cut: 9px;
+        background: transparent;
+        line: root.navi.chosen ? Skin.cursor : Skin.line;
+    }
+
     Image {
+        visible: !root.pictured;
         x: (parent.width - self.width) / 2;
         y: root.pad + (parent.height - 2 * root.pad - 24px - self.height) / 2;
         width: root.face-width;
@@ -157,7 +199,7 @@ component NaviCardView inherits Rectangle {
 
     Text {
         x: root.pad;
-        y: parent.height - root.pad - 16px;
+        y: parent.height - (root.pictured ? 8px : root.pad) - 16px;
         width: parent.width - 2 * root.pad;
         height: 16px;
         text: root.navi.name;
@@ -238,6 +280,103 @@ component FormRow inherits Rectangle {
         font-family: Skin.body;
         font-size: 12px;
         horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+
+    hit := Focusable {
+        nav: Control.form;
+        nav-index: root.nav-index;
+        describes: true;
+    }
+}
+
+// A form's tile: a check mark, its name whole, and its art at its right end, or filling it (`scene`) with the name at its
+// foot. In color where the build has it.
+component FormTile inherits Rectangle {
+    in property <NaviForm> form;
+    in property <int> nav-index;
+    in property <bool> scene;
+    property <length> art-width: root.scene ? self.width - 2px : self.width * 0.52;
+    // (Where its mark and its name are: its height, or a scene's foot.)
+    property <length> foot: root.scene ? 26px : self.height;
+    Cut {
+        cut: 7px;
+        background: hit.has-hover ? Skin.raised : Skin.inset;
+        line: root.form.chosen ? Skin.cursor : Skin.line;
+    }
+
+    if root.form.art != "": Image {
+        x: parent.width - self.width - 1px;
+        y: 1px;
+        width: root.art-width;
+        height: parent.height - 2px;
+        source: NaviView.portrait(root.form.art, self.width, self.height, root.scene ? 0px : 16px, 6px, !root.form.chosen, NaviView.pixels);
+    }
+
+    if root.scene: Cut {
+        y: parent.height - self.height;
+        height: root.foot;
+        cut: 7px;
+        background: Skin.panel.with-alpha(0.88);
+        line: transparent;
+    }
+
+    Cut {
+        cut: 7px;
+        background: transparent;
+        line: root.form.chosen ? Skin.cursor : Skin.line;
+    }
+
+    Rectangle {
+        x: 7px;
+        y: parent.height - root.foot + (root.foot - 14px) / 2;
+        width: 14px;
+        height: 14px;
+        background: root.form.chosen ? Skin.cursor : Skin.inset;
+        border-width: 1px;
+        border-color: root.form.chosen ? Skin.cursor : Skin.line;
+        Path {
+            width: 9px;
+            height: 7px;
+            visible: root.form.chosen;
+            stroke: Skin.action-ink;
+            stroke-width: 2px;
+            commands: "M 1 4 L 3.75 6.75 L 9 1.25";
+        }
+    }
+
+    // (Two lines where the tile has the height for a name wider than its half.)
+    Text {
+        x: 28px;
+        y: parent.height - root.foot;
+        width: parent.width - self.x - (root.scene ? 8px : root.art-width - 16px);
+        height: root.foot - (root.form.banned && !root.scene ? 12px : 0px);
+        text: root.form.name;
+        color: root.form.flagged ? Skin.bad : root.form.chosen ? Skin.text : Skin.muted;
+        stroke: Skin.inset;
+        stroke-width: root.scene ? 0px : 3px;
+        stroke-style: outside;
+        font-family: Skin.body;
+        font-size: 12px;
+        font-weight: 600;
+        vertical-alignment: center;
+        wrap: root.foot >= 34px ? word-wrap : no-wrap;
+        overflow: elide;
+    }
+
+    Text {
+        x: root.scene ? parent.width - self.width - 10px : 28px;
+        y: root.scene ? parent.height - root.foot : parent.height - 15px;
+        width: self.preferred-width;
+        height: root.scene ? root.foot : 12px;
+        visible: root.form.banned;
+        text: Words.not-allowed;
+        color: Skin.bad;
+        stroke: Skin.inset;
+        stroke-width: 3px;
+        stroke-style: outside;
+        font-family: Skin.body;
+        font-size: 11px;
         vertical-alignment: center;
     }
 
@@ -357,7 +496,11 @@ export component NaviTab inherits Rectangle {
     property <length> head-lead: 8px;
     property <length> head-gap: 4px;
     property <length> form-head: root.head-lead + 16px + root.head-gap;
-    property <length> form-pitch: Layout.list-row + Layout.list-gap;
+    property <length> form-gap: NaviView.tiles ? 6px : Layout.list-gap;
+    property <length> form-pitch: NaviView.tiles ? root.tile-pitch : Layout.list-row + Layout.list-gap;
+    // A tile's row: as tall as lets them all be shown, at most what they need.
+    property <length> tiles-room: root.height - root.pad - root.forms-y - NaviView.form-groups.length * (16px + root.fact-gap) + root.fact-gap - NaviView.tile-heads * root.form-head;
+    property <length> tile-pitch: clamp(root.tiles-room / max(1, NaviView.tile-rows), 28px, 60px);
     property <string> note: Words.navi-note(NaviView.own);
     // The grid's rows: the tab's height, where they scroll if there are more than it holds.
     property <length> grid-height: ceil(NaviView.navis.length / root.columns) * (root.card-height + root.gap) - root.gap;
@@ -408,9 +551,18 @@ export component NaviTab inherits Rectangle {
         y: root.pad;
         width: Skin.handheld ? 64px : 96px;
         height: self.width / 2;
+        visible: NaviView.portrait-art == "";
         source: NaviView.face;
         image-fit: contain;
         image-rendering: pixelated;
+    }
+
+    if NaviView.portrait-art != "": Image {
+        x: root.panel-x + root.pad;
+        y: root.pad;
+        width: Skin.handheld ? 64px : 96px;
+        height: self.width / 2;
+        source: NaviView.portrait(NaviView.portrait-art, self.width, self.height, 0px, 0px, false, NaviView.pixels);
     }
 
     Text {
@@ -557,7 +709,8 @@ export component NaviTab inherits Rectangle {
                 // (Where its rows start: under its heading.)
                 property <length> top: 16px;
                 property <length> form-width: (self.width - (group.columns - 1) * 8px) / max(1, group.columns);
-                height: self.top + group.heads * root.form-head + group.rows * root.form-pitch - Layout.list-gap;
+                property <length> pitch: root.form-pitch * (group.scenes && NaviView.tiles ? 1.5 : 1);
+                height: self.top + group.heads * root.form-head + group.rows * self.pitch - root.form-gap;
                 heading := Text {
                     x: 0;
                     y: 0;
@@ -587,19 +740,19 @@ export component NaviTab inherits Rectangle {
                 // end, the head as wide as the columns the group is in.)
                 for form in group.forms: Rectangle {
                     x: form.column * (parent.form-width + 8px);
-                    y: parent.top + (form.heads - 1) * root.form-head + root.head-lead + form.row * root.form-pitch;
+                    y: parent.top + (form.heads - 1) * root.form-head + root.head-lead + form.row * parent.pitch;
                     width: form.span * (parent.form-width + 8px) - 8px;
                     height: 16px;
                     Text {
-                        x: 8px;
-                        width: max(0px, (form.set >= 0 ? picks.x - 8px : parent.width - 8px) - self.x);
+                        x: NaviView.tiles ? 1px : 8px;
+                        width: max(0px, (form.set >= 0 ? picks.x - (NaviView.tiles ? 2px : 8px) : parent.width - 8px) - self.x);
                         visible: form.head.text != "";
                         text: form.head.text;
                         color: form.head.tone;
                         font-family: Skin.display;
                         font-size: 10px;
                         font-weight: Skin.display-bold;
-                        letter-spacing: 0.8px;
+                        letter-spacing: NaviView.tiles ? 0.2px : 0.8px;
                         vertical-alignment: center;
                         overflow: elide;
                     }
@@ -614,13 +767,21 @@ export component NaviTab inherits Rectangle {
                     }
                 }
 
-                for form[j] in group.forms: FormRow {
+                for form[j] in group.forms: Rectangle {
                     x: form.column * (parent.form-width + 8px);
-                    y: parent.top + form.heads * root.form-head + form.row * root.form-pitch;
+                    y: parent.top + form.heads * root.form-head + form.row * parent.pitch;
                     width: parent.form-width;
-                    height: Layout.list-row;
-                    form: form;
-                    nav-index: group.at + j;
+                    height: parent.pitch - root.form-gap;
+                    if NaviView.tiles: FormTile {
+                        form: form;
+                        nav-index: group.at + j;
+                        scene: group.scenes;
+                    }
+
+                    if !NaviView.tiles: FormRow {
+                        form: form;
+                        nav-index: group.at + j;
+                    }
                 }
             }
         }
