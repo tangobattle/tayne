@@ -38,7 +38,7 @@ import { Drag, Nav } from "@tayne/nav.slint";
 import { PanelBack } from "@tayne/panels.slint";
 import { ListView, RowTouch } from "@tayne/scroll.slint";
 import { Label, ProblemNote, Refusal } from "@tayne/text.slint";
-import { CountBox, Face, Held, LibraryHead, LibraryRowLook, StatLine, VersionMark, VersionTag } from "parts.slint";
+import { CountBox, ElementIcon, Face, Held, LibraryHead, LibraryRowLook, StatLine, VersionMark, VersionTag } from "parts.slint";
 
 // A row of the library or a program of a partner's: its name, a note beside it (a partner's held back by the build's
 // ruleset: `bad`, "Not allowed") or why it won't go in (`why`, the row greyed), and what leads it: a program's blocks in
@@ -547,12 +547,11 @@ export component PartyTab inherits Rectangle {
 
             Rectangle {
                 width: 16px;
-                Image {
+                ElementIcon {
                     y: (parent.height - self.height) / 2;
                     width: 16px;
                     height: 16px;
                     source: PartyView.detail.element;
-                    image-rendering: pixelated;
                 }
             }
         }

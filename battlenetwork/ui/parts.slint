@@ -29,6 +29,11 @@ export component Face inherits Image {
     image-rendering: self.source.width > 32 ? ImageRendering.smooth : ImageRendering.pixelated;
 }
 
+// A chip's or a navi's element: the game's icon, 16 by 16, by its pixels, or a larger one smooth.
+export component ElementIcon inherits Image {
+    image-rendering: self.source.width > 16 ? ImageRendering.smooth : ImageRendering.pixelated;
+}
+
 // A version's tag: the version's name as the game's strings have it, in capitals, in the version's own color
 // (the game's builds data's groups state both: `crate::builds::Kit::version_tags`). No text: no tag.
 export struct VersionTag {
@@ -227,13 +232,12 @@ export component ChipRow inherits Rectangle {
         vertical-alignment: center;
     }
 
-    Image {
+    ElementIcon {
         x: root.element-x;
         y: (parent.height - 16px) / 2;
         width: 16px;
         height: 16px;
         source: root.chip.element;
-        image-rendering: pixelated;
     }
 
     Text {
@@ -610,11 +614,10 @@ export component ChipStrip inherits Rectangle {
         height: 16px;
         spacing: 16px;
         alignment: start;
-        Image {
+        ElementIcon {
             width: root.has-element ? 16px : 0px;
             height: 16px;
             source: root.detail.element;
-            image-rendering: pixelated;
         }
 
         for fact in root.detail.facts: Text {
@@ -725,13 +728,12 @@ export component ChipLibraryRow inherits Rectangle {
         vertical-alignment: center;
     }
 
-    Image {
+    ElementIcon {
         x: root.element-x;
         y: (parent.height - 16px) / 2;
         width: 16px;
         height: 16px;
         source: root.line.element;
-        image-rendering: pixelated;
         opacity: root.line.refused ? 0.5 : 1;
     }
 
