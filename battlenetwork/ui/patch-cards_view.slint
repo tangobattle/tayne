@@ -31,6 +31,8 @@ component CardView inherits Rectangle {
     in property <string> face;
     // There is room for its lines beside its name.
     in property <bool> wide;
+    // None is under it, to be divided from.
+    in property <bool> last;
     property <PatchCardRow> card: root.shown.card;
     property <length> lead: root.card.slot != "" ? 50px : root.card.number != "" ? 38px : 8px;
     property <length> name-width: root.wide ? 250px : root.width;
@@ -39,6 +41,7 @@ component CardView inherits Rectangle {
     property <length> column: root.wide ? max(0px, (root.width - root.lines-x - 16px) / 2) : max(0px, root.width - root.lead - 8px);
     height: root.wide ? max(Layout.chip-row, root.lines * 18px + 8px) + 1px : Layout.chip-row + root.lines * 18px + (root.lines > 0 ? 6px : 0px) + 1px;
     Rectangle {
+        visible: !root.last;
         y: parent.height - 1px;
         height: 1px;
         background: Skin.line;
@@ -113,8 +116,9 @@ export component PatchCardsSheet inherits VerticalLayout {
     in property <[ShownPatchCard]> cards;
     in property <string> face;
     in property <bool> wide;
-    for shown in root.cards: CardView {
+    for shown[i] in root.cards: CardView {
         shown: shown;
+        last: i == root.cards.length - 1;
         face: root.face;
         wide: root.wide;
     }
