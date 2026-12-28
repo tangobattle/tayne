@@ -6,12 +6,13 @@ The UI layer [Tango](https://github.com/tangobattle/tango) and Nettai share, for
 - `ui/`: the markup, a file for each kind of thing:
   - `nav`: `Focusable`, which tells the focus where a control is; `cursor`: the cursor on it.
   - `text`: labels, headings, notes, messages, facts.
-  - `controls`: buttons (with a word, or a drawn sign), the stepper, slider, select, a check's box, the key cap; `bindings`: the rows of what presses each button; `field`: the text field.
+  - `controls`: buttons (with a word, or a drawn sign), the stepper, slider, select, a check's box, the key cap; `bindings`: the controls page, of what presses each button; `field`: the text field.
   - `scroll`: scrolled pages and lists; `rows`: their rows, and a menu's items; `dragged`: a row on its way to another place; `tabs`: a row of tabs.
   - `panels`: panels, group titles, progress bars, a player's ready mark.
   - `dialogs`: what opens over a screen: dialogs, menus, lists to pick from, a phone's sheet; `hints`: the footer of what the keys and a pad's buttons do.
   - `link`: a match's connection, in its corner and its panel; `seek`: a replay's bar, and its input display.
   - `shapes`, `motion`: what the rest is drawn and animated with; `audit`: the check that no text is cut.
+- `src/controls.rs`: with the feature `input`, what the controls page (`ui/bindings.slint`) shows of the player's bindings, and asking for one to add.
 - `src/input.rs`: with the feature `input`, which keys and gamepad inputs press an app's buttons, what is held, and a pad's directions as moves in the menus.
 - `src/files.rs`, `src/clipboard.rs`: with the feature `files`, the player's files (chosen, dropped, saved, or written as they are made) and the clipboard, by a desktop's dialogs, a phone's pickers or a browser's.
 - `src/device.rs`: with the feature `device`, what an app asks of the device it runs on: to stay awake, a tap felt under the finger, and on Android how far the bars and the keyboard reach into the window, and what the keyboard types.
