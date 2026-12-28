@@ -81,6 +81,8 @@ export global FolderView {
     in property <bool> has-regular: true;
     in property <bool> has-tags;
     in property <bool> holds;
+    // The app sorts the folder: SORT is beside CLEAR (`Control.folder-sort`), and opens what to sort it by.
+    in property <bool> can-sort;
     // What the game's rules have against the folder ("29 chips, a folder has 30", an entry's chip in a code it doesn't
     // come in), the first and "+n more": said in its header. An entry a problem is about
     // has its name red.
@@ -269,15 +271,18 @@ export component FolderTab inherits Rectangle {
     // A phone: the counts' box, its last line kept for what is wrong with the folder, and the folder in one column
     // under it.
     property <length> counts-height: 24px + 22px * ceil((FolderView.counts.length + FolderView.memories.length) / 2) + 22px;
-    // The folder's header: its title, its counts and CLEAR at its right end on one line where the language's words
-    // leave them the room, else the counts on a line of their own under the title and CLEAR. The header is 44 either
+    // The folder's header: its title, its counts, and SORT and CLEAR at its right end on one line where the language's words
+    // leave them the room, else the counts on a line of their own under the others. The header is 44 either
     // way, and which it is depends on the language and the limits, never on what the folder holds. (What is wrong with the
     // folder is said in the strip of each entry it is about, and by its counts in the error red.)
     property <length> counts-width: counts.preferred-width;
-    property <bool> two-lines: folder-title.preferred-width + 12px + root.counts-width + 12px + clear.width - 2 * clear.pad > root.pane-width - 24px;
+    property <bool> two-lines: folder-title.preferred-width + 12px + root.counts-width + 12px + root.words-width > root.pane-width - 24px;
+    // (SORT and CLEAR, from the first's word to the last's.)
+    property <length> words-width: clear.width - 2 * clear.pad + (FolderView.can-sort ? sort.width : 0px);
+    property <length> words-x: clear.x + clear.width - clear.pad - root.words-width;
     property <length> counts-y: root.pane-y + (root.two-lines ? 24px : 14px);
-    // (Where the counts end: before CLEAR on its line, else at the header's right end.)
-    property <length> counts-right: root.two-lines ? root.pane-width - 12px : clear.x + clear.pad - 12px;
+    // (Where the counts end: before SORT and CLEAR on their line, else at the header's right end.)
+    property <length> counts-right: root.two-lines ? root.pane-width - 12px : root.words-x - 12px;
     // (The screenshot pass is told if the counts don't fit the pane even so.)
     property <bool> counts-over: Skin.audit && !Skin.handheld && root.counts-width > root.pane-width - 24px + 0.5px;
     // Where entry `i` is in the framed folder's two columns.
@@ -375,12 +380,24 @@ export component FolderTab inherits Rectangle {
         enabled: FolderView.holds;
     }
 
+    // SORT: the folder's entries put in an order, once: they can be moved about after. Left of CLEAR; on a phone whose
+    // words would run into the counts' second column, under it.
+    sort := WordButton {
+        property <bool> under: Skin.upright && FolderView.counts.length + FolderView.memories.length > 2 && clear.x - self.width < root.width / 2 + 88px;
+        x: self.under ? clear.x + clear.width - self.width : clear.x - self.width;
+        y: self.under ? clear.y + 22px : clear.y;
+        visible: FolderView.can-sort;
+        nav: FolderView.can-sort ? Control.folder-sort : Control.none;
+        text: Skin.upper(Words.sort);
+        enabled: FolderView.can-sort && FolderView.holds;
+    }
+
     // (What is wrong with the folder: a phone's last line of its counts' box; sideways on the header's first line,
-    // between the title and CLEAR.)
+    // between the title and SORT or CLEAR.)
     ProblemNote {
         x: Held.sideways ? folder-title.x + folder-title.preferred-width + 12px : 12px;
         y: Held.sideways ? root.pane-y + 7px : root.counts-height - 12px - self.height;
-        width: Held.sideways ? max(0px, clear.x - 12px - self.x) : parent.width - 24px;
+        width: Held.sideways ? max(0px, root.words-x - 12px - self.x) : parent.width - 24px;
         visible: Skin.handheld;
         text: FolderView.problems;
     }
