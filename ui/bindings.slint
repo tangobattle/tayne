@@ -1,185 +1,47 @@
-// The controls: what each of an app's buttons is pressed by, the keyboard's and a pad's beside each other
-// (`tayne::controls` says what a cell shows).
+// What presses each of an app's buttons, a row each.
 
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
 import { KeyCap } from "controls.slint";
+import { FaceButton, PadButton } from "hints.slint";
 import { Focusable } from "nav.slint";
-import { GroupTitle } from "panels.slint";
 import { RowBack } from "rows.slint";
 import { Value } from "text.slint";
 
-// What a pad's input is drawn as.
-export enum PadIcon {
-    // Nothing: it is a key, or there is none.
-    none,
-    // One of the four face buttons, by its place (`way`).
-    face,
-    dpad,
-    // Leant, or pressed in.
-    stick,
-    stick-press,
-    shoulder,
-    trigger,
-    start,
-    select,
-    home,
-    // Another, by the letters on it.
-    other,
-}
-
-// One of a pad's inputs: what it is drawn as; which way, 0 up, 1 right, 2 down, 3 left, or -1 all of them; its letters
-// (a stick's and a shoulder's say which side it is on).
-export struct PadInput {
-    icon: PadIcon,
-    way: int,
+// One thing that presses a button: a key's or a pad's cap, or, for a pad's `face` button, that drawn.
+export struct BindingCap {
     text: string,
+    face: PadButton,
 }
 
-// What an act is bound to: its keys' caps, the pad's inputs, and whether one of each is held.
-export struct Binding {
-    keys: [string],
-    pads: [PadInput],
-    key-held: bool,
-    pad-held: bool,
-}
-
-component Letters inherits Text {
-    font-family: Skin.mono;
-    font-weight: 700;
-    horizontal-alignment: center;
-    vertical-alignment: center;
-}
-
-// A line drawing on a 24 by 24 ground: its outline, and the part of it that is meant.
-component Drawing inherits Rectangle {
-    in property <string> outline;
-    in property <string> meant;
-    in property <color> ink;
-    in property <color> line;
-    Path {
-        width: 100%;
-        height: 100%;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        commands: root.outline;
-        stroke: root.line;
-        stroke-width: 1.4px;
+component Cap inherits Rectangle {
+    in property <BindingCap> cap;
+    property <bool> face: root.cap.face != PadButton.none;
+    width: root.face ? 20px : key.width;
+    key := KeyCap {
+        x: 0;
+        text: root.face ? "" : root.cap.text;
     }
 
-    Path {
-        width: 100%;
-        height: 100%;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        commands: root.meant;
-        fill: root.ink;
-        visible: root.meant != "";
+    FaceButton {
+        visible: root.face;
+        button: root.cap.face;
     }
 }
 
-export component PadGlyph inherits Rectangle {
-    in property <PadInput> input;
-    // How high it is; and its colors: what is meant, and the lines round it.
-    in property <length> size: 24px;
-    in property <color> ink: Skin.text;
-    in property <color> line: Skin.muted;
-    property <length> unit: root.size / 24;
-    property <int> way: root.input.way;
-    property <bool> side: root.input.icon == PadIcon.shoulder || root.input.icon == PadIcon.trigger;
-    property <bool> stick: root.input.icon == PadIcon.stick || root.input.icon == PadIcon.stick-press;
-    property <bool> right: root.input.text == "R" || root.input.text == "R2";
-    width: root.input.icon == PadIcon.none ? 0px : root.input.icon == PadIcon.other ? max(root.size, letters.preferred-width + 10px) : root.side ? 28 * root.unit : root.size;
-    height: root.size;
-    horizontal-stretch: 0;
-    vertical-stretch: 0;
-    if root.input.icon == PadIcon.face: Drawing {
-        ink: root.ink;
-        line: root.line;
-        outline: "M12 2.5a2.5 2.5 0 1 0 0.01 0ZM19 9.5a2.5 2.5 0 1 0 0.01 0ZM12 16.5a2.5 2.5 0 1 0 0.01 0ZM5 9.5a2.5 2.5 0 1 0 0.01 0Z";
-        meant: root.way == 0 ? "M12 1.8a3.2 3.2 0 1 0 0.01 0Z" : root.way == 1 ? "M19 8.8a3.2 3.2 0 1 0 0.01 0Z" : root.way == 2 ? "M12 15.8a3.2 3.2 0 1 0 0.01 0Z" : "M5 8.8a3.2 3.2 0 1 0 0.01 0Z";
-    }
-
-    if root.input.icon == PadIcon.dpad: Drawing {
-        ink: root.ink;
-        line: root.line;
-        outline: "M8.5 2H15.5V8.5H22V15.5H15.5V22H8.5V15.5H2V8.5H8.5Z";
-        meant: root.way == 0 ? "M8.5 2H15.5V8.5L12 12L8.5 8.5Z" : root.way == 1 ? "M22 8.5V15.5H15.5L12 12L15.5 8.5Z" : root.way == 2 ? "M8.5 22H15.5V15.5L12 12L8.5 15.5Z" : root.way == 3 ? "M2 8.5V15.5H8.5L12 12L8.5 8.5Z" : "M8.5 2H15.5V8.5H22V15.5H15.5V22H8.5V15.5H2V8.5H8.5Z";
-    }
-
-    if root.stick: Rectangle {
-        x: 4 * root.unit;
-        y: 4 * root.unit;
-        width: 16 * root.unit;
-        height: 16 * root.unit;
-        border-radius: 8 * root.unit;
-        border-width: 1.4px;
-        border-color: root.line;
-        background: root.input.icon == PadIcon.stick-press ? root.ink : transparent;
-    }
-
-    // (The ways it leans, round it.)
-    if root.input.icon == PadIcon.stick: Drawing {
-        ink: root.ink;
-        line: root.line;
-        meant: root.way == 0 ? "M12 0L15 3H9Z" : root.way == 1 ? "M24 12L21 9V15Z" : root.way == 2 ? "M12 24L15 21H9Z" : root.way == 3 ? "M0 12L3 9V15Z" : "M12 0L15 3H9ZM24 12L21 9V15ZM12 24L15 21H9ZM0 12L3 9V15Z";
-    }
-
-    // (A shoulder is a bar round at its outer corner, a trigger as tall as it is.)
-    if root.side: Rectangle {
-        y: (root.input.icon == PadIcon.trigger ? 1 : 4) * root.unit;
-        height: (root.input.icon == PadIcon.trigger ? 22 : 16) * root.unit;
-        border-width: 1.4px;
-        border-color: root.line;
-        border-top-left-radius: root.right ? 3px : 10px;
-        border-top-right-radius: root.right ? 10px : 3px;
-        border-bottom-left-radius: 3px;
-        border-bottom-right-radius: 3px;
-    }
-
-    if root.input.icon == PadIcon.start: Drawing {
-        ink: root.ink;
-        line: root.line;
-        outline: "M4 6.5H20M4 12H20M4 17.5H20";
-    }
-
-    if root.input.icon == PadIcon.select: Drawing {
-        ink: root.ink;
-        line: root.line;
-        outline: "M4 4H15V15H4ZM15 9H20V20H9V15";
-    }
-
-    if root.input.icon == PadIcon.home: Drawing {
-        ink: root.ink;
-        line: root.line;
-        outline: "M3 12L12 4L21 12M6 10V20H18V10";
-    }
-
-    if root.input.icon == PadIcon.other: Rectangle {
-        y: 3 * root.unit;
-        height: 18 * root.unit;
-        border-radius: 4px;
-        border-width: 1.4px;
-        border-color: root.line;
-    }
-
-    letters := Letters {
-        text: root.input.text;
-        color: root.input.icon == PadIcon.stick-press ? Skin.inset : root.ink;
-        font-size: root.size < 24px ? 9px : 10px;
-    }
-}
-
-// What an act has on the keyboard, or on a pad: Enter on it is the app's to answer (a list, to add one or take one
-// away). While the app waits for the one to add, `ask` is in their place.
-component BindingCell inherits Rectangle {
+// A button's row: its name, and from `column` on the caps of all that presses it. Enter on it is the app's to answer:
+// it opens a list, to add one or to take one away. While the app waits for the one to add (`asking`), the row says
+// `ask` in the caps' place; while one of them is held (`held`), it is lit.
+export component BindingRow inherits Rectangle {
     in property <string> name;
-    in property <[string]> keys;
-    in property <[PadInput]> pads;
+    in property <[BindingCap]> caps;
     in property <bool> held;
+    in property <bool> asking;
     in property <string> ask;
+    in property <length> column;
     in property <Control> nav;
     in property <int> nav-index;
+    height: 44px;
     accessible-role: button;
     accessible-label: root.name;
     RowBack {
@@ -192,11 +54,17 @@ component BindingCell inherits Rectangle {
         nav-index: root.nav-index;
     }
 
+    Value {
+        x: 0;
+        width: root.column - 12px;
+        text: root.name;
+    }
+
     Text {
-        x: 8px;
-        width: parent.width - 8px;
-        text: root.ask != "" ? root.ask : root.keys.length + root.pads.length == 0 ? "—" : "";
-        color: root.ask != "" ? Skin.cursor : Skin.dim;
+        x: root.column;
+        width: parent.width - self.x;
+        text: root.asking ? root.ask : root.caps.length == 0 ? "—" : "";
+        color: root.asking ? Skin.cursor : Skin.dim;
         font-family: Skin.body;
         font-size: 14px;
         vertical-alignment: center;
@@ -204,122 +72,16 @@ component BindingCell inherits Rectangle {
     }
 
     Rectangle {
-        x: 8px;
-        width: parent.width - 8px;
+        x: root.column;
+        width: parent.width - self.x;
         clip: true;
-        visible: root.ask == "";
+        visible: !root.asking;
         HorizontalLayout {
             x: 0;
             width: self.preferred-width;
             spacing: 6px;
-            for key in root.keys: VerticalLayout {
-                alignment: center;
-                KeyCap {
-                    text: key;
-                }
-            }
-            for input in root.pads: VerticalLayout {
-                alignment: center;
-                PadGlyph {
-                    input: input;
-                }
-            }
-        }
-    }
-}
-
-// A group of the rows: its title, its first row, and how many it has.
-export struct BindingGroup {
-    title: string,
-    first: int,
-    count: int,
-}
-
-// What presses each of an app's buttons, in groups: a row each, its name, its keys and its pad's inputs. A row's cells
-// are `nav`'s, two a row. Where it is narrow they are under its name.
-export component Bindings inherits Rectangle {
-    in property <[string]> names;
-    in property <[Binding]> bindings;
-    // The cell a key or a pad's button is being asked for, or -1; and the words it is asked in.
-    in property <int> asking: -1;
-    in property <string> ask;
-    in property <Control> nav;
-    // Where the keys are, where it is wide.
-    in property <length> column;
-    property <bool> narrow: self.width < 560px;
-    property <length> pitch: root.narrow ? 62px : 40px;
-    property <length> head: 36px;
-    property <length> keys-x: root.narrow ? 0px : root.column;
-    property <length> cell: (self.width - root.keys-x) / 2;
-    in property <[BindingGroup]> groups;
-    // What is over the two columns.
-    in property <string> keyboard;
-    in property <string> controller;
-    property <length> gap: 8px;
-    height: root.groups.length * (root.head + root.gap) - root.gap + root.names.length * root.pitch;
-    for group[g] in root.groups: Rectangle {
-        x: 0;
-        y: g * (root.head + root.gap) + group.first * root.pitch;
-        height: root.head + group.count * root.pitch;
-        GroupTitle {
-            y: 4px;
-            first: true;
-            text: group.title;
-        }
-
-        if !root.narrow: GroupTitle {
-            x: root.keys-x + 8px;
-            y: 4px;
-            width: parent.width - self.x;
-            first: true;
-            text: root.keyboard;
-        }
-
-        if !root.narrow: GroupTitle {
-            x: root.keys-x + root.cell + 8px;
-            y: 4px;
-            width: parent.width - self.x;
-            first: true;
-            text: root.controller;
-        }
-
-        for k in group.count: Rectangle {
-            property <int> at: group.first + k;
-            x: 0;
-            y: root.head + k * root.pitch;
-            height: root.pitch;
-            Value {
-                x: 0;
-                y: 0;
-                width: root.narrow ? parent.width : root.column - 12px;
-                height: root.narrow ? 24px : parent.height;
-                text: root.names[parent.at];
-            }
-
-            BindingCell {
-                x: root.keys-x;
-                y: root.narrow ? 24px : 2px;
-                width: root.cell - 8px;
-                height: 36px;
-                name: root.names[parent.at];
-                keys: root.bindings[parent.at].keys;
-                held: root.bindings[parent.at].key-held;
-                ask: root.asking == 2 * parent.at ? root.ask : "";
-                nav: root.nav;
-                nav-index: 2 * parent.at;
-            }
-
-            BindingCell {
-                x: root.keys-x + root.cell;
-                y: root.narrow ? 24px : 2px;
-                width: root.cell - 8px;
-                height: 36px;
-                name: root.names[parent.at];
-                pads: root.bindings[parent.at].pads;
-                held: root.bindings[parent.at].pad-held;
-                ask: root.asking == 2 * parent.at + 1 ? root.ask : "";
-                nav: root.nav;
-                nav-index: 2 * parent.at + 1;
+            for cap in root.caps: Cap {
+                cap: cap;
             }
         }
     }

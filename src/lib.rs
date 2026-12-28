@@ -9,14 +9,11 @@
 //!
 //! With the feature `device`: what an app asks of the device it runs on (`device`).
 //!
-//! With the feature `input`: which keys and gamepad inputs press an app's buttons, and what is held (`input`),
-//! and a page to change them on (`controls`).
+//! With the feature `input`: which keys and gamepad inputs press an app's buttons, and what is held (`input`).
 
 mod app;
 #[cfg(feature = "files")]
 pub mod clipboard;
-#[cfg(feature = "input")]
-pub mod controls;
 #[cfg(feature = "device")]
 pub mod device;
 #[cfg(feature = "files")]
