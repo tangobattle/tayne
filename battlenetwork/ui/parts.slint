@@ -98,10 +98,12 @@ export global CodeText {
     }
 }
 
-// A folder's entry marked: its Regular chip, or one of its two tag chips.
+// A folder's entry marked: its Regular chip, or one of its two tag chips, `tag1` and `tag2` where which is first counts
+// (the original games deal it first).
 export enum ChipMark {
     none,
     regular,
+    tag,
     tag1,
     tag2,
 }
@@ -124,7 +126,7 @@ export struct ChipCell {
 }
 
 // A chip's row, 26 tall (`big`: 40, a phone's list): its number in the folder, its icon, its name (Mega blue, Giga
-// pink), REG or TAG1 or TAG2, its element, its code. The overview's rows, and the folder editor's. `chosen` marks
+// pink), REG or TAG (or TAG1 or TAG2), its element, its code. The overview's rows, and the folder editor's. `chosen` marks
 // it (the slot a folder editor is filling).
 export component ChipRow inherits Rectangle {
     in property <ChipCell> chip;
@@ -222,7 +224,7 @@ export component ChipRow inherits Rectangle {
     Text {
         x: root.mark-x;
         width: root.mark-width;
-        text: root.chip.mark == ChipMark.regular ? "REG" : root.chip.mark == ChipMark.tag1 ? "TAG1" : root.chip.mark == ChipMark.tag2 ? "TAG2" : "";
+        text: root.chip.mark == ChipMark.regular ? "REG" : root.chip.mark == ChipMark.tag ? "TAG" : root.chip.mark == ChipMark.tag1 ? "TAG1" : root.chip.mark == ChipMark.tag2 ? "TAG2" : "";
         color: root.chip.mark == ChipMark.regular ? Colors.regular : Colors.tag;
         font-family: Skin.body;
         font-size: 10px;
