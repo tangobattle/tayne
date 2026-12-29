@@ -2,8 +2,8 @@
 // out-of-bounds cells (a 5x5), and BN6's 7x7 with its board outlined, the ring of out-of-bounds cells around it hatched
 // and no cells at the corners. The command line is marked three ways: a line over and under its row that runs over what is
 // placed there, an arrow at each end outside the board, and a tint in its empty cells. A plus part's cell is its color
-// crossed edge to edge. Under it the program under the cursor, or why a piece wasn't put down, then what the NaviCust does
-// and its bugs, where the app says (`NavicustView.has-effects`). At the right every program, a card each: its shape, its
+// crossed edge to edge. By the cursor, the program it is on or why a piece wasn't put down (on a phone, under the board);
+// under the board what the NaviCust does and its bugs, where the app says (`NavicustView.has-effects`). At the right every program, a card each: its shape, its
 // compressed one, what it does, its colors to choose from and how many copies are on the board.
 //
 // The piece in hand is drawn over the board where the cursor holds it: lifted (a little larger, with a shadow), and it
@@ -147,7 +147,7 @@ export global NavicustView {
     // The cursor is on a placed piece (or a placed program's row); on a program's row with colors to choose from.
     in property <bool> on-piece;
     in property <bool> on-colors;
-    // The strip (over the programs; on a phone, by the board): the program under the cursor.
+    // The program under the cursor.
     in property <ProgramDetail> detail;
     in property <int> placed;
     // CLEAR would take something off (a piece placed, or one picked up off the board).
@@ -207,10 +207,9 @@ export global NavicustView {
     in property <string> search;
     // The cursor is in the list: its title is lit, the board's isn't.
     in property <bool> in-list;
-    // What the game's rules have against the NaviCust (a placed program, or the whole), the first and "+n more": said on
-    // a phone's line under the key and its sheet's title's line; and what the build's
-    // problems have against the program
-    // the strip describes, the ruleset's among them, in its description's place where nothing was refused. A program a problem is
+    // What the game's rules have against the NaviCust (a placed program, or the whole), the first and "+n more": said
+    // at the foot of the board's pane, on a phone by the board; and what the build's
+    // problems have against the program under the cursor, the ruleset's among them, where nothing was refused. A program a problem is
     // about has its name red.
     in property <string> problems;
     in property <string> fault;
@@ -927,6 +926,43 @@ export component LiveBoard inherits Rectangle {
         }
     }
 
+    // Off a phone, by the cell the cursor is on: the name of the program placed there with what is against it, or why the
+    // piece in hand couldn't be put down.
+    if !Skin.handheld && (NavicustView.holding ? NavicustView.notice != "" : NavicustView.on-piece && Nav.id == Control.cell): Rectangle {
+        property <int> at-column: NavicustView.holding ? NavicustView.grab-x : mod(Nav.index, NavicustView.columns);
+        property <int> at-row: NavicustView.holding ? NavicustView.grab-y : floor(Nav.index / NavicustView.columns);
+        property <string> wrong: NavicustView.holding ? NavicustView.notice : NavicustView.fault;
+        property <length> top: root.grid-y + self.at-row * root.pitch;
+        property <length> middle: root.grid-x + self.at-column * root.pitch + root.cell / 2;
+        width: min(root.width - 8px, tag.preferred-width);
+        height: tag.preferred-height;
+        x: clamp(self.middle - self.width / 2, 4px, root.width - self.width - 4px);
+        y: self.top - self.height - 7px >= 0px ? self.top - self.height - 7px : self.top + root.cell + 7px;
+        background: Skin.panel;
+        border-width: 1px;
+        border-color: self.wrong != "" ? Skin.bad : Skin.cursor;
+        tag := VerticalLayout {
+            padding: 5px;
+            padding-left: 10px;
+            padding-right: 10px;
+            if !NavicustView.holding: Text {
+                text: NavicustView.detail.name;
+                color: Skin.text;
+                font-family: Skin.display;
+                font-size: 13px;
+                font-weight: Skin.display-semibold;
+                overflow: elide;
+            }
+            if wrong != "": Text {
+                text: wrong;
+                color: Skin.bad;
+                font-family: Skin.body;
+                font-size: 12px;
+                overflow: elide;
+            }
+        }
+    }
+
     // The mouse over the board, by clicks: a click (as the button goes down) picks a placed piece up, or puts the
     // piece in hand down; the piece in hand follows the pointer with no button held, and the wheel turns it.
     // Each is told to the Rust half with where the pointer is (`Pointer`), which finds the cell.
@@ -1053,7 +1089,7 @@ component ProgramCardView inherits Rectangle {
 
         Rectangle {
             x: 11px;
-            y: 9px;
+            y: 13px;
             width: 80px;
             height: 80px;
             background: Skin.inset;
@@ -1070,7 +1106,7 @@ component ProgramCardView inherits Rectangle {
         // (Its compressed shape, where it has one.)
         if root.two: ShapeView {
             x: parent.width - 46px;
-            y: parent.height - 42px;
+            y: parent.height - 38px;
             width: 36px;
             height: 34px;
             cells: root.program.compressed;
@@ -1096,7 +1132,7 @@ component ProgramCardView inherits Rectangle {
         x: root.words-x;
         y: 28px;
         width: parent.width - self.x - 10px;
-        height: 34px;
+        height: 38px;
         text: root.program.description;
         color: root.held-back ? Skin.dim : Skin.muted;
         font-family: Skin.body;
@@ -1108,7 +1144,7 @@ component ProgramCardView inherits Rectangle {
     // Where its part is, where that isn't only on the board: over its shape's foot.
     if root.state != "": Rectangle {
         x: 11px;
-        y: 73px;
+        y: 77px;
         width: 80px;
         height: 16px;
         background: root.program.state == ProgramState.held ? Skin.cursor : root.held-back ? Skin.bad : Colors.dark;
@@ -1200,7 +1236,7 @@ component Programs inherits Rectangle {
     property <int> columns: max(1, floor((root.room + 8px) / (228px + 8px)));
     property <length> card-width: floor((root.room + 8px) / root.columns / 1px) * 1px - 8px;
     property <int> count: NavicustView.programs.length;
-    property <length> pitch: 98px + 8px;
+    property <length> pitch: 106px + 8px;
     Field {
         x: 0;
         y: 0;
@@ -1237,7 +1273,7 @@ component Programs inherits Rectangle {
         columns: root.columns;
         starts: [0];
         cell-width: root.card-width;
-        cell-height: 98px;
+        cell-height: 106px;
         content-height: ceil(root.count / root.columns) * root.pitch - 8px;
         // (A mouse's drag of a card takes its program to the board; the wheel scrolls.)
         mouse-pan: false;
@@ -1245,14 +1281,14 @@ component Programs inherits Rectangle {
             x: 0;
             y: line * root.pitch;
             width: root.room;
-            height: 98px;
+            height: 106px;
             // (Only what is in view is made, and a line past each end of it.)
             if self.y < grid.scroll + grid.height + root.pitch && self.y + self.height > grid.scroll - root.pitch: Rectangle {
                 for k in min(root.columns, root.count - line * root.columns): ProgramCardView {
                     x: k * (root.card-width + 8px);
                     y: 0;
                     width: root.card-width;
-                    height: 98px;
+                    height: 106px;
                     index: line * root.columns + k;
                     program: NavicustView.programs[self.index];
                 }
@@ -1329,7 +1365,7 @@ component Tools inherits Rectangle {
     }
 }
 
-// The program under the cursor: its name and what it does, or why a piece couldn't be put down, or what the rules have
+// On a phone, the program under the cursor: its name and what it does, or why a piece couldn't be put down, or what the rules have
 // against it.
 component Said inherits Rectangle {
     property <bool> named: NavicustView.detail.there;
@@ -1433,7 +1469,7 @@ component BoardPane inherits Rectangle {
     // Beside the board, held sideways: the program under the cursor, and the effects or the piece's buttons.
     property <length> side: Held.sideways ? 136px : 0px;
     property <length> foot: Skin.upright ? 52px : 0px;
-    // (Off a phone it is over the programs.)
+    // (Off a phone the programs' cards say it, and the board which one the cursor is on.)
     property <length> said: Skin.handheld ? 56px : 0px;
     property <length> facts: !NavicustView.has-effects ? 0px : Skin.upright ? 92px : 146px;
     property <length> arrows: 30px;
@@ -1508,6 +1544,20 @@ component BoardPane inherits Rectangle {
         }
     }
 
+    if !Skin.handheld && NavicustView.problems != "": Text {
+        x: root.pad;
+        y: parent.height - self.height - 12px;
+        width: parent.width - 2 * root.pad;
+        height: 34px;
+        text: NavicustView.problems;
+        color: Skin.bad;
+        font-family: Skin.body;
+        font-size: 12px;
+        vertical-alignment: bottom;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+
     if Held.sideways && !NavicustView.holding && NavicustView.has-effects: Rectangle {
         x: root.board-width;
         y: root.head + 10px + root.said + 24px;
@@ -1556,7 +1606,6 @@ component BoardPane inherits Rectangle {
 export component NavicustTab inherits Rectangle {
     property <length> left: Skin.upright ? self.width : Held.sideways ? min(self.width * 0.6, self.height + 136px) : clamp(self.width * 0.35, 380px, 460px);
     property <length> gap: Held.sideways ? 12px : 20px;
-    property <length> strip: Skin.handheld ? 0px : 80px + 12px;
     // (Under everything: with a piece in hand, a click where nothing else takes it puts it back where it was, or, under
     // the cards, away; a right click puts it away; and the pointer's moves are told.)
     TouchArea {
@@ -1578,24 +1627,9 @@ export component NavicustTab inherits Rectangle {
         height: parent.height;
     }
 
-    if !Skin.handheld: Rectangle {
-        x: root.left + root.gap;
-        y: 0;
-        width: parent.width - self.x;
-        height: 80px;
-        PanelBack { }
-
-        Said {
-            x: 14px;
-            y: 12px;
-            width: parent.width - 28px;
-            height: 58px;
-        }
-    }
-
     if !Skin.upright: Programs {
         x: root.left + root.gap;
-        y: root.strip;
+        y: 0;
         width: parent.width - self.x;
         height: parent.height - self.y;
     }

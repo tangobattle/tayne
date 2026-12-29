@@ -73,6 +73,8 @@ export struct FolderCard {
     element: image,
     // What is at its foot: its damage (none: it has none), or what the library is sorted by.
     fact: string,
+    // Its MB, over its picture's corner, and on a line of the folder's (none: the game's chips have none).
+    megabytes: string,
     // How many the folder holds.
     held: int,
     // It can't go in now.
@@ -161,12 +163,11 @@ export global FolderView {
     // The groups have headings, and the rail that jumps to them.
     in property <bool> headed;
     in property <bool> jumps;
+    // What the rail has for them is a word each, set down it, and not a letter or a number.
+    in property <bool> jump-words;
     in property <string> search;
     in property <int> sort;
     in property <bool> descending;
-    // The classes there are to show alone, after the word for all of them (none), and the one shown (0: all).
-    in property <[string]> classes;
-    in property <int> class;
     in property <int> refused: -1;
     in property <int> refused-seq;
     in property <bool> in-library;
@@ -311,6 +312,20 @@ export component ChipCard inherits Rectangle {
             text: root.card.fact;
         }
 
+        if root.card.megabytes != "" && !root.plain: Rectangle {
+            x: parent.width - self.width - 1px;
+            y: 28px + root.art-height - self.height;
+            width: mb.preferred-width + 10px;
+            height: 17px;
+            background: Colors.card.with-alpha(0.85);
+            mb := Number {
+                x: 5px;
+                width: self.preferred-width;
+                text: root.card.megabytes;
+                font-size: 11px;
+            }
+        }
+
         // (A version's own chip: a square of the version's color.)
         Rectangle {
             x: 5px;
@@ -404,37 +419,8 @@ component GroupHead inherits Rectangle {
     }
 }
 
-// One of the library's classes to show alone.
-component ClassButton inherits Rectangle {
-    in property <string> text;
-    in property <int> index;
-    in property <bool> chosen;
-    width: words.preferred-width + (Skin.handheld ? 16px : 22px);
-    background: root.chosen ? Skin.tint : touch.has-hover ? Skin.tint-hover : transparent;
-    border-width: 1px;
-    border-color: root.chosen ? Skin.cursor : Skin.line;
-    words := Text {
-        text: root.text;
-        color: root.chosen ? Skin.cursor : Skin.muted;
-        font-family: Skin.display;
-        font-size: 12px;
-        font-weight: Skin.display-bold;
-        letter-spacing: 0.4px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-
-    touch := Focusable {
-        nav: Control.lib-class;
-        nav-index: root.index;
-    }
-}
-
 export component FolderLibrary inherits Rectangle {
-    // Search and the sort are on a line of their own over the classes where they don't all fit on one.
-    property <length> classes-width: classes.preferred-width;
-    property <bool> two-lines: self.width < root.classes-width + 180px + 200px;
-    property <length> top: root.two-lines ? 84px : 48px;
+    property <length> top: 48px;
     property <length> rail: FolderView.jumps ? 26px : 0px;
     property <length> room: self.width - root.rail - 12px;
     property <length> least: Skin.handheld ? 92px : 104px;
@@ -461,9 +447,9 @@ export component FolderLibrary inherits Rectangle {
     }
 
     sort := Select {
-        x: (root.two-lines ? parent.width : parent.width - root.classes-width - 12px) - 44px - self.width;
+        x: parent.width - 44px - self.width;
         y: 0;
-        width: root.two-lines ? min(150px, parent.width * 0.42) : 150px;
+        width: min(150px, parent.width * 0.42);
         height: 36px;
         nav: Control.lib-sort;
         value: FolderView.names.sorts.length > 0 ? FolderView.names.sorts[FolderView.sort] : Words.folder-sorts[FolderView.sort];
@@ -473,19 +459,6 @@ export component FolderLibrary inherits Rectangle {
         x: sort.x + sort.width + 4px;
         y: 0;
         descending: FolderView.descending;
-    }
-
-    classes := HorizontalLayout {
-        x: root.two-lines ? 0px : parent.width - self.width;
-        y: root.two-lines ? 44px : 0px;
-        width: self.preferred-width;
-        height: root.two-lines ? 32px : 36px;
-        spacing: 4px;
-        for class[i] in FolderView.classes: ClassButton {
-            text: Skin.upper(class == "" ? Words.all : class);
-            index: i;
-            chosen: FolderView.class == i;
-        }
     }
 
     grid := GridView {
@@ -540,7 +513,7 @@ export component FolderLibrary inherits Rectangle {
 
     // The jump rail: a press goes to its group.
     if root.rail > 0px: Rectangle {
-        property <length> step: min(24px, self.height / max(1, FolderView.groups.length));
+        property <length> step: min(FolderView.jump-words ? 128px : 24px, self.height / max(1, FolderView.groups.length));
         x: parent.width - 24px;
         y: root.top;
         width: 24px;
@@ -552,6 +525,7 @@ export component FolderLibrary inherits Rectangle {
             Text {
                 y: CodeText.drop(group.short) * self.font-size;
                 height: parent.height;
+                visible: !FolderView.jump-words;
                 text: group.short;
                 color: i == root.group ? Skin.action-ink : Skin.muted;
                 font-family: Skin.mono;
@@ -566,6 +540,24 @@ export component FolderLibrary inherits Rectangle {
                 height: self.width;
                 source: group.icon;
                 image-rendering: self.source.width > 16 ? ImageRendering.smooth : ImageRendering.pixelated;
+            }
+
+            // (A word reads down the rail.)
+            if FolderView.jump-words: Text {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: parent.height - 8px;
+                height: parent.width;
+                transform-rotation: 90deg;
+                text: Skin.upper(group.short);
+                color: i == root.group ? Skin.action-ink : Skin.muted;
+                font-family: Skin.display;
+                font-size: 12px;
+                font-weight: Skin.display-bold;
+                letter-spacing: 1px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
             }
 
             jump := TouchArea {
@@ -603,7 +595,7 @@ export component EntryLook inherits Rectangle {
     in property <image> picture: root.bare ? @image-url("") : FolderView.picture(root.card.chip, 62px, FolderView.art, false);
     in property <bool> bare;
     // What more there is to say of it, before its element.
-    in property <string> note;
+    in property <string> note: root.card.megabytes;
     property <length> lead: root.bare ? 2px : 62px;
     property <bool> iconed: root.card.icon.width > 0;
     property <length> icon: min(16, root.card.icon.width) * 1px;
@@ -690,7 +682,7 @@ export component EntryLook inherits Rectangle {
     // Where its element is, or, with none, its code, or what is last.
     property <length> end: element.visible && root.card.element.width > 0 ? element.x : root.card.code != "" ? root.width - 62px : root.width - 38px;
     note := Text {
-        x: root.end - 10px - self.width;
+        x: root.end - root.acts - 10px - self.width;
         width: min(self.preferred-width, (root.end - root.lead) * 0.75);
         height: parent.height;
         visible: root.note != "";
