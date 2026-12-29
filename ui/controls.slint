@@ -169,12 +169,26 @@ export component WordButton inherits Rectangle {
     in property <Control> nav;
     in property <int> nav-index;
     in property <bool> enabled: true;
+    // It turns something on and off: a box before the word, full while it is on.
+    in property <bool> checks;
+    in property <bool> checked;
     out property <length> pad: 6px;
     property <length> reach: Skin.handheld ? 6px : 2px;
+    property <length> box: root.checks ? 14px : 0px;
     height: 16px;
-    width: word.preferred-width + 2 * root.pad;
-    word := Text {
+    width: word.preferred-width + root.box + 2 * root.pad;
+    if root.checks: Rectangle {
         x: root.pad;
+        y: (parent.height - self.height) / 2;
+        width: 10px;
+        height: 10px;
+        background: root.checked ? Skin.cursor : transparent;
+        border-width: root.checked ? 0px : 1px;
+        border-color: word.color;
+    }
+
+    word := Text {
+        x: root.pad + root.box;
         width: self.preferred-width;
         text: root.text;
         color: !root.enabled ? Skin.dim : hit.has-hover ? Skin.cursor : Skin.muted;

@@ -20,7 +20,7 @@ import { PanelBack } from "@tayne/panels.slint";
 import { GridView, RowTouch, ScrollPage } from "@tayne/scroll.slint";
 import { Label, ProblemNote } from "@tayne/text.slint";
 import { LibraryLine, Name, Number, Sheet, Slant } from "cards.slint";
-import { Art, ChipCard, ChipCardShape, FolderCard } from "folder.slint";
+import { Art, ChipCard, ChipCardShape, FolderCard, StripShape } from "folder.slint";
 import { ChipDetail, ChipTone, ElementIcon, Held } from "parts.slint";
 
 // A list of the places: its name, how many of its places hold a chip, and where its title is: how many lines of places
@@ -334,38 +334,26 @@ component PlacesPane inherits Rectangle {
 
 // The chip under the cursor.
 component PlaceStrip inherits Rectangle {
+    height: StripShape.tall;
     property <ChipDetail> detail: AutoBattleView.detail;
     property <bool> there: root.detail.there;
-    property <length> words: root.there ? 146px : 18px;
+    property <length> words: root.there ? StripShape.art-width + 17px : 18px;
     property <string> wrong: root.detail.problem != "" ? root.detail.problem : root.detail.fault;
     clip: true;
     PanelBack { }
 
-    if root.there: Rectangle {
+    if root.there: Art {
         x: 1px;
         y: 1px;
-        width: 134px;
-        height: parent.height - 2px;
-        clip: true;
-        Art {
-            y: (parent.height - self.height) / 2;
-            width: 134px;
-            height: 115px;
-            alone: true;
-            chip: AutoBattleView.chip;
-        }
-
-        Slant {
-            x: parent.width - 29px;
-            width: 30px;
-            height: parent.height;
-            fill: Skin.panel.with-alpha(1);
-        }
+        width: StripShape.art-width;
+        height: StripShape.art-height;
+        alone: true;
+        chip: AutoBattleView.chip;
     }
 
     name := Name {
         x: root.words;
-        y: root.there ? 8px : (parent.height - self.height) / 2;
+        y: root.there ? 12px : (parent.height - self.height) / 2;
         width: min(self.natural + 2px, max(0px, parent.width - self.x - 40px));
         height: 24px;
         text: root.there ? root.detail.name : AutoBattleView.empty;
@@ -376,7 +364,7 @@ component PlaceStrip inherits Rectangle {
 
     ElementIcon {
         x: name.x + name.width + 10px;
-        y: 11px;
+        y: 15px;
         width: 18px;
         height: 18px;
         visible: root.there;
@@ -385,9 +373,9 @@ component PlaceStrip inherits Rectangle {
 
     Text {
         x: root.words;
-        y: 34px;
+        y: 42px;
         width: parent.width - self.x - 14px;
-        height: 34px;
+        height: 56px;
         text: root.wrong != "" ? root.wrong : root.detail.description;
         color: root.wrong != "" ? Skin.bad : Skin.muted;
         font-family: Skin.body;
@@ -399,7 +387,7 @@ component PlaceStrip inherits Rectangle {
 
     HorizontalLayout {
         x: root.words;
-        y: 71px;
+        y: 111px;
         width: self.preferred-width;
         height: 16px;
         spacing: 16px;
@@ -585,12 +573,11 @@ component PlacesLibrary inherits Rectangle {
 export component AutoBattleTab inherits Rectangle {
     property <length> left: Skin.upright ? self.width : Held.sideways ? floor(self.width * 0.5 / 1px) * 1px : clamp(self.width * 0.4, 400px, 520px);
     property <length> gap: Held.sideways ? 12px : 20px;
-    property <length> strip: Skin.handheld ? 0px : 96px + 12px;
+    property <length> strip: Skin.handheld ? 0px : StripShape.tall + 12px;
     if !Skin.handheld: PlaceStrip {
         x: root.left + root.gap;
         y: 0;
         width: parent.width - self.x;
-        height: 96px;
     }
 
     if !Skin.upright: PlacesLibrary {

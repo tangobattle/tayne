@@ -84,8 +84,9 @@ export struct FolderCard {
     regular: bool,
     tag: string,
     flagged: bool,
-    // A place of a deck's, for an app that lays one out itself (`FolderLibrary` beside it): what it is called, whether nothing
-    // is in it, and what its chip takes of the deck.
+    // Which slot it is, for a line that is one slot's (it holds none more: `held` is 0). Or a place of a deck's, for an app
+    // that lays one out itself (`FolderLibrary` beside it): what it is called, whether nothing is in it, and what its chip
+    // takes of the deck.
     place: string,
     empty: bool,
     cost: string,
@@ -134,7 +135,7 @@ export struct FolderDetail {
 
 export global FolderView {
     in property <FolderDetail> detail;
-    // The folder: a line for each chip in each code, in the order they came, and the one marked.
+    // The folder: a line for each chip in each code, in the order they came, or for each slot; and the one marked.
     in property <[FolderCard]> entries;
     in property <int> entry;
     in property <[FolderCount]> counts;
@@ -143,6 +144,11 @@ export global FolderView {
     // The game's folders have a Regular chip, and tag chips.
     in property <bool> has-regular: true;
     in property <bool> has-tags;
+    // For an app whose folders' order matters, which shows them either way: what turns the lines for each chip on and off, its
+    // word (none: there is no choice), and whether they are.
+    in property <Control> group-nav: Control.none;
+    in property <string> grouping;
+    in property <bool> grouped;
     // What is said in place of the folder's own words; nothing, for a folder.
     in property <FolderNames> names;
     in property <string> problems;
@@ -694,7 +700,7 @@ component EntryLook inherits Rectangle {
     Number {
         x: parent.width - 38px;
         width: 30px;
-        text: "×" + root.card.held;
+        text: root.card.held > 0 ? "×" + root.card.held : root.card.place;
         color: root.card.held > 1 ? Skin.text : Skin.dim;
         horizontal-alignment: right;
     }
@@ -717,6 +723,7 @@ export component LineAct inherits Rectangle {
     in property <string> text;
     in property <color> tone;
     in property <bool> on;
+    in property <bool> enabled: true;
     in property <Control> act;
     Rectangle {
         x: 2px;
@@ -728,7 +735,7 @@ export component LineAct inherits Rectangle {
         border-color: Skin.line;
         Text {
             text: root.text;
-            color: root.on ? Skin.action-ink : root.tone;
+            color: root.on ? Skin.action-ink : root.enabled ? root.tone : Skin.dim;
             font-family: Skin.mono;
             font-size: root.text == "−" ? 15px : 10px;
             font-weight: 700;
@@ -738,6 +745,7 @@ export component LineAct inherits Rectangle {
     }
 
     touch := TouchArea {
+        enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => {
             Nav.activate(root.act, 0);
@@ -746,6 +754,8 @@ export component LineAct inherits Rectangle {
 }
 
 component EntryRow inherits Rectangle {
+    property <bool> regular: FolderView.entries[root.index].regular;
+    property <bool> tagged: FolderView.entries[root.index].tag != "";
     property <bool> marked: root.index == FolderView.entry && !FolderView.in-library && !root.shifts;
     property <length> act-width: Skin.handheld ? 38px : 34px;
     property <length> acts: !root.marked ? 0px : ((FolderView.has-regular ? 1 : 0) + (FolderView.has-tags ? 1 : 0) + (Skin.handheld ? 1 : 0)) * root.act-width;
@@ -777,20 +787,22 @@ component EntryRow inherits Rectangle {
         describes: true;
     }
 
-    // (The keys do these by themselves: R, T and Del.)
+    // (The keys do these by themselves: R, T and Del. A line is the Regular chip's or a tag chip's, not both.)
     if root.marked: HorizontalLayout {
         x: parent.width - (Skin.handheld ? 66px : 92px) - root.acts;
         width: root.acts;
         if FolderView.has-regular: LineAct {
             text: "REG";
             tone: Colors.regular;
-            on: FolderView.entries[root.index].regular;
+            on: root.regular;
+            enabled: root.regular || !root.tagged;
             act: Control.lib-regular;
         }
         if FolderView.has-tags: LineAct {
             text: "TAG";
             tone: Colors.tag;
-            on: FolderView.entries[root.index].tag != "";
+            on: root.tagged;
+            enabled: root.tagged || !root.regular;
             act: Control.lib-tag;
         }
         // (Elsewhere it is Del, a right click, or a drag onto the library.)
@@ -831,7 +843,7 @@ component FolderPane inherits Rectangle {
     ProblemNote {
         x: title.x + title.width + 10px;
         y: 10px;
-        width: max(0px, sort.x - self.x - 4px);
+        width: max(0px, (group.visible ? group.x : sort.x) - self.x - 4px);
         text: FolderView.problems;
     }
 
@@ -849,6 +861,16 @@ component FolderPane inherits Rectangle {
         nav: Control.folder-sort;
         text: Skin.upper(Words.sort);
         enabled: FolderView.chips > 0;
+    }
+
+    group := WordButton {
+        x: sort.x - self.width;
+        y: 9px;
+        visible: FolderView.grouping != "";
+        nav: FolderView.group-nav;
+        text: Skin.upper(FolderView.grouping);
+        checks: true;
+        checked: FolderView.grouped;
     }
 
     // (The memories' numbers are the longest: they have more of the width.)
@@ -957,46 +979,33 @@ component Fact inherits Rectangle {
     }
 }
 
+// How high the strip is: its chip's whole picture, three times the size the games draw it at.
+export global StripShape {
+    out property <length> art-width: 168px;
+    out property <length> art-height: 144px;
+    out property <length> tall: self.art-height + 2px;
+}
+
 export component FolderStrip inherits Rectangle {
+    height: StripShape.tall;
     property <FolderDetail> detail: FolderView.detail;
-    property <length> words: 168px;
+    property <length> words: StripShape.art-width + 17px;
     clip: true;
     PanelBack { }
 
     if root.detail.there: Rectangle {
-        Rectangle {
+        Art {
             x: 1px;
             y: 1px;
-            width: 156px;
-            height: parent.height - 2px;
-            clip: true;
-            Art {
-                x: 0;
-                y: (parent.height - self.height) / 2;
-                width: 156px;
-                height: 134px;
-                alone: true;
-                chip: root.detail.card.chip;
-            }
-
-            Path {
-                x: parent.width - 34px;
-                y: 0;
-                width: 35px;
-                height: parent.height;
-                viewbox-width: 35;
-                viewbox-height: self.height / 1px;
-                fill: Skin.panel.with-alpha(1);
-                MoveTo { x: 35; y: 0; }
-                LineTo { x: 35; y: (root.height - 2px) / 1px; }
-                LineTo { x: 0; y: (root.height - 2px) / 1px; }
-                Close { }
-            }
+            width: StripShape.art-width;
+            height: StripShape.art-height;
+            alone: true;
+            chip: root.detail.card.chip;
         }
 
         Image {
             x: root.words;
-            y: 12px;
+            y: 14px;
             width: 20px;
             height: 20px;
             source: root.detail.card.icon;
@@ -1005,7 +1014,7 @@ export component FolderStrip inherits Rectangle {
 
         name := Name {
             x: root.words + 28px;
-            y: 10px;
+            y: 12px;
             width: min(self.natural + 2px, max(0px, parent.width - self.x - 40px));
             height: 24px;
             text: root.detail.card.name;
@@ -1016,7 +1025,7 @@ export component FolderStrip inherits Rectangle {
 
         ElementIcon {
             x: name.x + name.width + 10px;
-            y: 13px;
+            y: 15px;
             width: 18px;
             height: 18px;
             source: root.detail.card.element;
@@ -1024,9 +1033,9 @@ export component FolderStrip inherits Rectangle {
 
         Text {
             x: root.words;
-            y: 37px;
+            y: 42px;
             width: parent.width - self.x - 16px;
-            height: 36px;
+            height: 56px;
             text: root.detail.problem != "" ? root.detail.problem : root.detail.description;
             color: root.detail.problem != "" ? Skin.bad : Skin.muted;
             font-family: Skin.body;
@@ -1038,7 +1047,7 @@ export component FolderStrip inherits Rectangle {
 
         HorizontalLayout {
             x: root.words;
-            y: 78px;
+            y: 108px;
             width: self.preferred-width;
             height: 26px;
             spacing: 18px;
@@ -1064,7 +1073,7 @@ export component FolderStrip inherits Rectangle {
         // Its codes, with how many of each the folder holds: a press goes to its card.
         HorizontalLayout {
             x: parent.width - self.width - 14px;
-            y: 74px;
+            y: 104px;
             width: self.preferred-width;
             height: 30px;
             spacing: 5px;
@@ -1115,7 +1124,7 @@ export component FolderStrip inherits Rectangle {
 export component FolderTab inherits Rectangle {
     property <length> left: Skin.upright ? self.width : Held.sideways ? floor(self.width * 0.44 / 1px) * 1px : clamp(self.width * 0.35, 380px, 460px);
     property <length> gap: Held.sideways ? 12px : 20px;
-    property <length> strip: Held.sideways ? 0px : 114px + 12px;
+    property <length> strip: Held.sideways ? 0px : StripShape.tall + 12px;
     property <bool> moving: Drag.on && Drag.list == Control.slot;
     property <bool> filling: Drag.on && Drag.list == Control.lib-rows;
     FolderPane {
@@ -1129,7 +1138,6 @@ export component FolderTab inherits Rectangle {
         x: root.left + root.gap;
         y: 0;
         width: parent.width - self.x;
-        height: 114px;
     }
 
     if !Skin.upright: library := FolderLibrary {
