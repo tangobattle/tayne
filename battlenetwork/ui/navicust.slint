@@ -147,7 +147,7 @@ export global NavicustView {
     // The cursor is on a placed piece (or a placed program's row); on a program's row with colors to choose from.
     in property <bool> on-piece;
     in property <bool> on-colors;
-    // The strip: the program under the cursor.
+    // The strip (over the programs; on a phone, by the board): the program under the cursor.
     in property <ProgramDetail> detail;
     in property <int> placed;
     // CLEAR would take something off (a piece placed, or one picked up off the board).
@@ -1371,7 +1371,7 @@ component Said inherits Rectangle {
     }
 }
 
-// The color bar: a slot a color, filled as its color comes on the board and emptied as it leaves, and those past the bar's
+// The color bar: a slot a color, fading in as its color comes on the board and out as it leaves, and those past the bar's
 // own (`taken`) after its frame.
 component LiveColors inherits Rectangle {
     in property <[ColorSlot]> slots;
@@ -1412,16 +1412,14 @@ component LiveColors inherits Rectangle {
         height: 12px;
         // (An empty slot: its place, faintly.)
         Rectangle {
-            visible: fill.width < parent.width;
             border-width: 1px;
             border-color: Skin.line;
         }
 
-        fill := Rectangle {
-            x: 0;
-            width: parent.slot.filled ? parent.width : 0px;
+        Rectangle {
+            opacity: parent.slot.filled ? 1 : 0;
             background: parent.slot.filled ? parent.slot.tone : parent.last;
-            animate width, background {
+            animate opacity, background {
                 duration: Skin.settle;
                 easing: ease-out;
             }
@@ -1435,7 +1433,8 @@ component BoardPane inherits Rectangle {
     // Beside the board, held sideways: the program under the cursor, and the effects or the piece's buttons.
     property <length> side: Held.sideways ? 136px : 0px;
     property <length> foot: Skin.upright ? 52px : 0px;
-    property <length> said: 56px;
+    // (Off a phone it is over the programs.)
+    property <length> said: Skin.handheld ? 56px : 0px;
     property <length> facts: !NavicustView.has-effects ? 0px : Skin.upright ? 92px : 146px;
     property <length> arrows: 30px;
     property <length> board-width: self.width - root.side;
@@ -1483,7 +1482,7 @@ component BoardPane inherits Rectangle {
         cell: root.cell;
     }
 
-    Said {
+    if Skin.handheld: Said {
         x: Held.sideways ? root.board-width : root.pad;
         y: Held.sideways ? root.head + 10px : root.under;
         width: Held.sideways ? root.side - 14px : parent.width - 2 * root.pad;
@@ -1557,6 +1556,7 @@ component BoardPane inherits Rectangle {
 export component NavicustTab inherits Rectangle {
     property <length> left: Skin.upright ? self.width : Held.sideways ? min(self.width * 0.6, self.height + 136px) : clamp(self.width * 0.35, 380px, 460px);
     property <length> gap: Held.sideways ? 12px : 20px;
+    property <length> strip: Skin.handheld ? 0px : 80px + 12px;
     // (Under everything: with a piece in hand, a click where nothing else takes it puts it back where it was, or, under
     // the cards, away; a right click puts it away; and the pointer's moves are told.)
     TouchArea {
@@ -1578,11 +1578,26 @@ export component NavicustTab inherits Rectangle {
         height: parent.height;
     }
 
-    if !Skin.upright: Programs {
+    if !Skin.handheld: Rectangle {
         x: root.left + root.gap;
         y: 0;
         width: parent.width - self.x;
-        height: parent.height;
+        height: 80px;
+        PanelBack { }
+
+        Said {
+            x: 14px;
+            y: 12px;
+            width: parent.width - 28px;
+            height: 58px;
+        }
+    }
+
+    if !Skin.upright: Programs {
+        x: root.left + root.gap;
+        y: root.strip;
+        width: parent.width - self.x;
+        height: parent.height - self.y;
     }
 }
 
