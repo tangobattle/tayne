@@ -553,14 +553,19 @@ export component Select inherits Rectangle {
 // nothing in it it is nothing, and takes no room.)
 export component KeyCap inherits Rectangle {
     in property <string> text;
+    // Its color, the one of the text it is by; and how high it is, its letters with it.
+    in property <color> ink: Skin.text;
+    in property <length> size: 22px;
+    property <length> letter: root.size < 20px ? 10px : 11px;
+    property <length> glyph: root.size < 20px ? 11px : 13px;
     property <int> glyphs: Glyphs.count(root.text);
-    height: 22px;
-    width: root.text == "" ? 0px : max(22px, (root.glyphs > 0 ? root.glyphs * 13px : word.preferred-width) + 12px);
+    height: root.size;
+    width: root.text == "" ? 0px : max(root.size, (root.glyphs > 0 ? root.glyphs * root.glyph : word.preferred-width) + (root.size < 20px ? 8px : 12px));
     horizontal-stretch: 0;
     vertical-stretch: 0;
     Rectangle {
         border-width: root.text == "" ? 0px : 1px;
-        border-color: Skin.line;
+        border-color: root.ink;
         border-radius: 2px;
     }
 
@@ -569,37 +574,37 @@ export component KeyCap inherits Rectangle {
         y: parent.height - 2px;
         width: max(0px, parent.width - 2px);
         height: 1px;
-        background: Skin.line;
+        background: root.ink;
     }
 
     word := Text {
         visible: root.glyphs == 0;
         text: root.text;
-        color: Skin.text;
+        color: root.ink;
         font-family: Skin.mono;
-        font-size: 11px;
+        font-size: root.letter;
         font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
 
     Path {
-        width: root.glyphs * 13px;
-        height: 13px;
+        width: root.glyphs * root.glyph;
+        height: root.glyph;
         visible: root.glyphs > 0;
         commands: Glyphs.lines(root.text);
-        stroke: Skin.text;
+        stroke: root.ink;
         stroke-width: 1.4px;
         viewbox-width: max(1, root.glyphs) * 24;
         viewbox-height: 24;
     }
 
     Path {
-        width: root.glyphs * 13px;
-        height: 13px;
+        width: root.glyphs * root.glyph;
+        height: root.glyph;
         visible: root.glyphs > 0;
         commands: Glyphs.solid(root.text);
-        fill: Skin.text;
+        fill: root.ink;
         viewbox-width: max(1, root.glyphs) * 24;
         viewbox-height: 24;
     }

@@ -3,6 +3,7 @@
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
 import { Audit } from "audit.slint";
+import { PadGlyph, PadIcon, PadInput } from "bindings.slint";
 import { KeyCap } from "controls.slint";
 import { Nav } from "nav.slint";
 
@@ -31,99 +32,58 @@ export struct Hint {
     does: Control,
 }
 
-// One of a face button's four.
-component FaceDot inherits Rectangle {
-    in property <bool> on;
-    width: 6px;
-    height: 6px;
-    border-radius: 3px;
-    border-width: 1px;
-    border-color: Skin.muted;
-    background: root.on ? Skin.text : transparent;
-}
-
-// A pad's face button, by its place: the four as a diamond, the one meant filled.
-export component FaceButton inherits Rectangle {
-    in property <PadButton> button;
-    width: 20px;
-    height: 20px;
-    FaceDot {
-        x: 7px;
-        y: 0px;
-        on: root.button == PadButton.north;
-    }
-
-    FaceDot {
-        x: 0px;
-        y: 7px;
-        on: root.button == PadButton.west;
-    }
-
-    FaceDot {
-        x: 14px;
-        y: 7px;
-        on: root.button == PadButton.east;
-    }
-
-    FaceDot {
-        x: 7px;
-        y: 14px;
-        on: root.button == PadButton.south;
-    }
-}
-
-// The D-pad.
-component Dpad inherits Rectangle {
-    width: 18px;
-    height: 18px;
-    Rectangle {
-        x: 6px;
-        width: 6px;
-        border-radius: 1px;
-        background: Skin.muted;
-    }
-
-    Rectangle {
-        y: 6px;
-        height: 6px;
-        border-radius: 1px;
-        background: Skin.muted;
-    }
-}
-
 // One hint: the key's caps or the pad's button, by what was last used, and what it does. (Its parts are all there and
 // sized to nothing where they don't show: an `if` each would be a component each.)
 export component HintView inherits Rectangle {
     in property <Hint> hint;
     property <bool> pad: Nav.pad && root.hint.pad != PadButton.keyboard;
-    property <bool> face: root.hint.pad == PadButton.south || root.hint.pad == PadButton.east || root.hint.pad == PadButton.west || root.hint.pad == PadButton.north;
-    property <string> pad-cap: root.hint.pad == PadButton.start ? "START" : (root.hint.pad == PadButton.select ? "SELECT" : (root.hint.pad == PadButton.shoulders ? "L" : ""));
-    property <length> glyph: root.pad && (root.face || root.hint.pad == PadButton.move) ? 25px : 0px;
+    property <bool> shoulders: root.hint.pad == PadButton.shoulders;
     property <bool> shown: root.pad ? root.hint.pad != PadButton.none : root.hint.key != "";
-    width: root.shown ? label.x + label.preferred-width : 0px;
-    FaceButton {
-        x: 0;
-        visible: root.shown && root.pad && root.face;
-        button: root.hint.pad;
+    // The pad's button, as the bindings and the battle draw it; and the second of the shoulders.
+    pure function drawn() -> PadInput {
+        if root.hint.pad == PadButton.move {
+            return { icon: PadIcon.dpad, way: -1, text: "" };
+        }
+        if root.hint.pad == PadButton.shoulders {
+            return { icon: PadIcon.shoulder, way: -1, text: "L" };
+        }
+        if root.hint.pad == PadButton.start {
+            return { icon: PadIcon.start, way: -1, text: "" };
+        }
+        if root.hint.pad == PadButton.select {
+            return { icon: PadIcon.select, way: -1, text: "" };
+        }
+        return { icon: PadIcon.face, way: root.hint.pad == PadButton.north ? 0 : root.hint.pad == PadButton.east ? 1 : root.hint.pad == PadButton.south ? 2 : 3, text: "" };
     }
-
-    Dpad {
-        x: 1px;
-        visible: root.shown && root.pad && root.hint.pad == PadButton.move;
+    width: root.shown ? label.x + label.preferred-width : 0px;
+    if root.shown && root.pad: HorizontalLayout {
+        x: 0;
+        width: root.shoulders ? 49px : 22px;
+        alignment: start;
+        spacing: 5px;
+        for input in root.shoulders ? [root.drawn(), { icon: PadIcon.shoulder, way: -1, text: "R" }] : [root.drawn()]: VerticalLayout {
+            alignment: center;
+            PadGlyph {
+                size: 22px;
+                input: input;
+                ink: Skin.text;
+                line: Skin.text.with-alpha(0.6);
+            }
+        }
     }
 
     first := KeyCap {
-        x: root.glyph;
-        text: !root.shown ? "" : (root.pad ? root.pad-cap : root.hint.key);
+        x: 0;
+        text: root.shown && !root.pad ? root.hint.key : "";
     }
 
     second := KeyCap {
         x: first.x + first.width + (self.width > 0 ? 5px : 0px);
-        text: !root.shown ? "" : (root.pad ? (root.hint.pad == PadButton.shoulders ? "R" : "") : root.hint.key2);
+        text: root.shown && !root.pad ? root.hint.key2 : "";
     }
 
     label := Text {
-        x: second.x + second.width + (second.x + second.width > root.glyph ? 5px : 0px);
+        x: (root.pad ? (root.shoulders ? 53px : 22px) : second.x + second.width) + 5px;
         width: self.preferred-width;
         text: root.shown ? root.hint.text : "";
         color: touch.has-hover ? Skin.text : Skin.muted;

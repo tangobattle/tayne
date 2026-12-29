@@ -245,8 +245,9 @@ component Hatch inherits Rectangle {
         viewbox-width: 100;
         viewbox-height: 100;
         stroke: root.tone;
-        stroke-width: 4px;
-        commands: "M 0 11.3 L 11.3 0 M 0 33.9 L 33.9 0 M 0 56.5 L 56.5 0 M 0 79.1 L 79.1 0 M 1.7 100 L 100 1.7 M 24.3 100 L 100 24.3 M 46.9 100 L 100 46.9 M 69.5 100 L 100 69.5 M 92.1 100 L 100 92.1";
+        // (Half as wide as they are apart, however large the cell is; in a small one every other of them.)
+        stroke-width: root.width * (root.width < 24px ? 0.16 : 0.08);
+        commands: root.width < 24px ? "M 0 33.9 L 33.9 0 M 0 79.1 L 79.1 0 M 24.3 100 L 100 24.3 M 69.5 100 L 100 69.5" : "M 0 11.3 L 11.3 0 M 0 33.9 L 33.9 0 M 0 56.5 L 56.5 0 M 0 79.1 L 79.1 0 M 1.7 100 L 100 1.7 M 24.3 100 L 100 24.3 M 46.9 100 L 100 46.9 M 69.5 100 L 100 69.5 M 92.1 100 L 100 92.1";
     }
 
     Path {
@@ -318,12 +319,14 @@ component CellView inherits Rectangle {
 
     Cross {
         visible: root.cell.filled && root.cell.plus;
+        bar: root.gap;
 
         Rectangle { }  // (Copied in.)
     }
 
     Hatch {
-        visible: root.cell.filled && root.cell.kind == CellKind.out;
+        // (Not in a small cell, where it would hide the color: the board's outline is over the piece.)
+        visible: root.cell.filled && root.cell.kind == CellKind.out && root.width >= 24px;
         tone: Colors.piece-mark;
         edge: transparent;
     }
@@ -399,16 +402,6 @@ export component Board inherits Rectangle {
     property <float> breath: Skin.idle-motion ? 0.6 + 0.4 * sin(animation-tick() / 900ms * 360deg) : 1;
     width: root.columns * root.pitch - root.gap;
     height: self.width;
-    Rectangle {
-        x: root.board-x * root.pitch - 3px;
-        y: root.board-y * root.pitch - 3px;
-        width: root.board-columns * root.pitch - root.gap + 6px;
-        height: root.board-rows * root.pitch - root.gap + 6px;
-        visible: root.ring;
-        border-width: 2px;
-        border-color: Skin.text;
-    }
-
     for cell[i] in root.cells: CellView {
         x: mod(i, root.columns) * root.pitch;
         y: floor(i / root.columns) * root.pitch;
@@ -423,12 +416,25 @@ export component Board inherits Rectangle {
         Rectangle { }  // (Copied in.)
     }
 
+    // (Over what is placed: a piece past the board's edge is seen to be.)
+    Rectangle {
+        x: root.board-x * root.pitch - root.gap;
+        y: root.board-y * root.pitch - root.gap;
+        width: root.board-columns * root.pitch - root.gap + 2 * root.gap;
+        height: root.board-rows * root.pitch - root.gap + 2 * root.gap;
+        visible: root.ring;
+        border-width: 2px;
+        border-color: Skin.text;
+    }
+
     // The command line: a line over and under its row, over what is placed on it, and an arrow at each end.
     Rectangle {
         x: -root.arm;
-        y: root.command * root.pitch - 4px;
+        // (In the gaps, where they are narrow.)
+        property <length> out: root.gap < 3px ? root.gap : 4px;
+        y: root.command * root.pitch - self.out;
         width: root.width + 2 * root.arm;
-        height: root.cell + 8px;
+        height: root.cell + 2 * self.out;
         visible: root.command >= 0;
         Rectangle {
             y: 0;

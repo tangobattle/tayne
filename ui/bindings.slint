@@ -80,7 +80,7 @@ component Drawing inherits Rectangle {
 
 export component PadGlyph inherits Rectangle {
     in property <PadInput> input;
-    // How high it is; and its colors: what is meant, and the lines round it.
+    // How high it is; and its colors: what is meant (a button that is a sign is all that), and the lines round it.
     in property <length> size: 24px;
     in property <color> ink: Skin.text;
     in property <color> line: Skin.muted;
@@ -139,19 +139,19 @@ export component PadGlyph inherits Rectangle {
 
     if root.input.icon == PadIcon.start: Drawing {
         ink: root.ink;
-        line: root.line;
+        line: root.ink;
         outline: "M4 6.5H20M4 12H20M4 17.5H20";
     }
 
     if root.input.icon == PadIcon.select: Drawing {
         ink: root.ink;
-        line: root.line;
+        line: root.ink;
         outline: "M4 4H15V15H4ZM15 9H20V20H9V15";
     }
 
     if root.input.icon == PadIcon.home: Drawing {
         ink: root.ink;
-        line: root.line;
+        line: root.ink;
         outline: "M3 12L12 4L21 12M6 10V20H18V10";
     }
 
