@@ -1,132 +1,89 @@
-// A build's patch cards, only shown: each card as its editor's row has it, with what it does beside it, or under it
-// where there is no more room than a phone's. `PatchCardsPage` fills a page and scrolls; `PatchCardsSheet` is as tall as
-// they are, for a sheet of a whole build.
+// A build's patch cards, only shown: each card as its editor's line has it, but with all of what it does.
+// `PatchCardsPage` fills a page and scrolls; `PatchCardsSheet` is as tall as they are, for a sheet of a whole build.
 
-import { Colors, Layout, Words } from "@app/battlenetwork.slint";
+import { Colors, Words } from "@app/battlenetwork.slint";
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
 import { ScrollPage } from "@tayne/scroll.slint";
-import { PatchCardLine, PatchCardRow, SlotName } from "patch-cards.slint";
+import { Name, Number } from "cards.slint";
+import { PatchCardRow } from "patch-cards.slint";
 
-// A card, and its lines in two groups: the numbers it changes, and what it gives.
-export struct ShownPatchCard {
-    card: PatchCardRow,
-    first: [PatchCardLine],
-    second: [PatchCardLine],
-}
-
-component CardLine inherits Text {
-    in property <PatchCardLine> line;
-    in property <bool> off;
-    height: 18px;
-    text: root.line.text;
-    color: root.off ? Skin.dim : root.line.bug ? Colors.bug : Skin.text;
+component Does inherits Text {
+    in property <[string]> lines;
+    text: Words.join(root.lines);
+    font-family: Skin.display;
     font-size: 12px;
-    vertical-alignment: center;
-    overflow: elide;
+    font-weight: 500;
+    wrap: word-wrap;
 }
 
 component CardView inherits Rectangle {
-    in property <ShownPatchCard> shown;
-    in property <string> face;
-    // There is room for its lines beside its name.
-    in property <bool> wide;
-    // None is under it, to be divided from.
-    in property <bool> last;
-    property <PatchCardRow> card: root.shown.card;
-    property <length> lead: root.card.slot != "" ? 50px : root.card.number != "" ? 38px : 8px;
-    property <length> name-width: root.wide ? 250px : root.width;
-    property <int> lines: root.wide ? max(root.shown.first.length, root.shown.second.length) : root.shown.first.length + root.shown.second.length;
-    property <length> lines-x: root.wide ? root.name-width + 24px : root.lead;
-    property <length> column: root.wide ? max(0px, (root.width - root.lines-x - 16px) / 2) : max(0px, root.width - root.lead - 8px);
-    height: root.wide ? max(Layout.chip-row, root.lines * 18px + 8px) + 1px : Layout.chip-row + root.lines * 18px + (root.lines > 0 ? 6px : 0px) + 1px;
-    Rectangle {
-        visible: !root.last;
-        y: parent.height - 1px;
-        height: 1px;
-        background: Skin.line;
-        opacity: 0.5;
-    }
-
-    if root.card.slot != "": SlotName {
-        x: 8px;
-        y: (Layout.chip-row - self.height) / 2;
+    in property <PatchCardRow> card;
+    // The game's cards go in slots: each says its own.
+    property <bool> slotted: root.card.slot != "";
+    property <length> lead: root.slotted ? 40px : 10px;
+    background: root.card.there ? Colors.card : transparent;
+    border-width: root.card.there ? 0px : 1px;
+    border-color: Skin.line.with-alpha(0.6);
+    if root.slotted: Number {
+        x: 0;
+        y: 0;
+        width: 40px;
+        height: 28px;
         text: root.card.slot;
+        color: root.card.there ? Colors.code : Skin.dim;
+        font-size: 14px;
+        horizontal-alignment: center;
     }
-    Text {
-        x: 8px;
-        y: 0;
-        width: 22px;
-        height: Layout.chip-row;
-        text: root.card.number;
-        color: Skin.dim;
-        font-family: Skin.mono;
-        font-size: 11px;
-        font-weight: 500;
-        vertical-alignment: center;
-    }
-
-    Text {
+    Name {
         x: root.lead;
-        y: 0;
-        width: max(0px, root.name-width - root.lead - 8px - megabytes.width - 8px);
-        height: Layout.chip-row;
-        text: root.card.there ? root.card.name : Words.empty;
+        y: 4px;
+        width: max(0px, parent.width - self.x - megabytes.width - 18px);
+        height: 20px;
+        text: !root.card.there ? Words.empty : (root.card.number != "" ? Words.numbered(root.card.number) + "  " : "") + root.card.name;
         color: root.card.bad ? Skin.bad : !root.card.there || root.card.off ? Skin.dim : Skin.text;
-        font-family: root.face;
-        font-size: 12px;
-        font-weight: root.card.there ? 600 : 400;
-        vertical-alignment: center;
-        overflow: elide;
+        size: 14px;
     }
 
-    megabytes := Text {
-        x: root.name-width - 8px - self.width;
-        y: 0;
+    megabytes := Number {
+        x: parent.width - self.width - 10px;
+        y: 5px;
         width: self.preferred-width;
-        height: Layout.chip-row;
+        height: 18px;
         text: root.card.megabytes;
-        color: root.card.bad ? Skin.bad : Skin.muted;
-        font-family: Skin.mono;
-        font-size: 12px;
-        font-weight: 500;
-        vertical-alignment: center;
+        color: root.card.bad ? Skin.bad : root.card.off ? Skin.dim : Colors.code;
     }
 
-    for line[i] in root.shown.first: CardLine {
-        x: root.lines-x;
-        y: (root.wide ? 4px : Layout.chip-row) + i * 18px;
-        width: root.column;
-        line: line;
-        off: root.card.off;
-        font-family: root.face;
-    }
-    for line[i] in root.shown.second: CardLine {
-        x: root.lines-x + (root.wide ? root.column + 16px : 0px);
-        y: (root.wide ? 4px : Layout.chip-row + root.shown.first.length * 18px) + i * 18px;
-        width: root.column;
-        line: line;
-        off: root.card.off;
-        font-family: root.face;
+    VerticalLayout {
+        padding-top: 25px;
+        padding-left: root.lead;
+        padding-right: 10px;
+        padding-bottom: root.card.there ? 7px : 3px;
+        spacing: 2px;
+        alignment: start;
+        if root.card.effects.length > 0: Does {
+            lines: root.card.effects;
+            color: root.card.off ? Skin.dim : Skin.text;
+        }
+        if root.card.bugs.length > 0: Does {
+            lines: root.card.bugs;
+            color: root.card.off ? Skin.dim : Colors.dark;
+        }
     }
 }
 
 // Every card, one under another.
 export component PatchCardsSheet inherits VerticalLayout {
-    in property <[ShownPatchCard]> cards;
-    in property <string> face;
-    in property <bool> wide;
-    for shown[i] in root.cards: CardView {
-        shown: shown;
-        last: i == root.cards.length - 1;
-        face: root.face;
-        wide: root.wide;
+    in property <[PatchCardRow]> cards;
+    spacing: 4px;
+    alignment: start;
+    for card in root.cards: CardView {
+        card: card;
     }
 }
 
 export component PatchCardsPage inherits Rectangle {
-    in property <[ShownPatchCard]> cards;
-    in property <string> face;
+    in property <[PatchCardRow]> cards;
     in property <Control> nav;
     page := ScrollPage {
         nav: root.nav;
@@ -137,8 +94,6 @@ export component PatchCardsPage inherits Rectangle {
             width: page.view-width;
             height: self.preferred-height;
             cards: root.cards;
-            face: root.face;
-            wide: root.width >= 480px;
         }
     }
 }

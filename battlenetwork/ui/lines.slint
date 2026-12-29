@@ -1,25 +1,37 @@
 // A part of a build that is a list, only shown: a folder, the auto battle data, a party, each a line to a chip or a
-// program, as the folder's editor has its entries. `LinesPage` fills a page with two columns of them and scrolls where
+// program, as the folder's editor has its lines. `LinesPage` fills a page with two columns of them and scrolls where
 // it has to; `LinesSheet` is as tall as they are, for a sheet of a whole build.
 
-import { Layout } from "@app/battlenetwork.slint";
+import { Words } from "@app/battlenetwork.slint";
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
 import { ScrollPage } from "@tayne/scroll.slint";
 import { Label } from "@tayne/text.slint";
-import { ChipCell, ChipRow } from "parts.slint";
+import { Name, Number } from "cards.slint";
+import { EntryLook } from "folder.slint";
+import { ChipCell, ChipMark } from "parts.slint";
 
 // A line: a chip or a program with what is said of it (`note`), or a `title` over the lines under it, which is the
-// chip's name. `place` is where it is in the list, or how many of it there are.
+// chip's name. `place` is where it is in the list; `count`, in its place, how many of it there are. `art` is the chip's
+// picture (none: it has none, a program say), and `fact` its damage, for an app that lays them out itself.
 export struct BuildLine {
     title: bool,
     place: string,
+    count: int,
     chip: ChipCell,
+    art: image,
     note: string,
+    fact: string,
     // Nothing is there, or what is does nothing.
     dim: bool,
     // How many titles are over it in its column, its own not counted: there is a space over each but the first.
     section: int,
+}
+
+// How far a line is from the next, and the least that is where a page is low.
+export global LineShape {
+    out property <length> pitch: Skin.handheld ? 34px : 28px;
+    out property <length> least: 22px;
 }
 
 // The space over a title.
@@ -35,28 +47,59 @@ global Sections {
     }
 }
 
+// (With the space under it to the next.)
 export component BuildLineRow inherits Rectangle {
     in property <BuildLine> line;
-    in property <string> face;
-    height: Layout.chip-row;
+    property <ChipMark> mark: root.line.chip.mark;
+    height: LineShape.pitch;
     if root.line.title: Label {
         // (Near the lines under it, as the editor's titles are.)
-        x: 8px;
+        x: 0;
         y: max(0px, parent.height - 6px - self.height);
-        width: parent.width - 16px;
+        width: parent.width;
         height: 14px;
         text: Skin.upper(root.line.chip.name);
         color: root.line.chip.flagged ? Skin.bad : Skin.muted;
     }
-    if !root.line.title: ChipRow {
-        x: 0;
+    if !root.line.title && !root.line.dim: EntryLook {
         y: 0;
-        height: root.height;
-        chip: root.line.chip;
-        place: root.line.place;
+        height: parent.height - 2px;
+        bare: root.line.art.width == 0;
+        picture: root.line.art;
         note: root.line.note;
-        dim: root.line.dim;
-        face: root.face;
+        card: {
+            icon: root.line.chip.icon,
+            name: root.line.chip.name,
+            kind: root.line.chip.kind,
+            code: root.line.chip.code,
+            element: root.line.chip.element,
+            held: root.line.count,
+            place: root.line.place,
+            flagged: root.line.chip.flagged,
+            regular: root.mark == ChipMark.regular,
+            tag: root.mark == ChipMark.tag ? "TAG" : root.mark == ChipMark.tag1 ? "TAG1" : root.mark == ChipMark.tag2 ? "TAG2" : "",
+        };
+    }
+    if !root.line.title && root.line.dim: Rectangle {
+        y: 0;
+        height: parent.height - 2px;
+        border-width: 1px;
+        border-color: root.line.chip.flagged ? Skin.bad : Skin.line.with-alpha(0.6);
+        Name {
+            x: 10px;
+            width: max(0px, parent.width - self.x - 44px);
+            text: root.line.chip.name != "" ? root.line.chip.name : Words.empty;
+            color: Skin.dim;
+            size: 13px;
+        }
+
+        Number {
+            x: parent.width - 38px;
+            width: 30px;
+            text: root.line.count > 0 ? "×" + root.line.count : root.line.place;
+            color: Skin.dim;
+            horizontal-alignment: right;
+        }
     }
 }
 
@@ -65,15 +108,14 @@ export component BuildLineRow inherits Rectangle {
 export component LinesPage inherits Rectangle {
     in property <[BuildLine]> left;
     in property <[BuildLine]> right;
-    in property <string> face;
     in property <Control> nav;
     property <bool> narrow: self.width < 440px;
     property <int> most: root.narrow ? root.left.length + root.right.length : max(root.left.length, root.right.length);
     property <length> under: Sections.under(root.left, root.right);
     property <length> spaces: root.narrow ? root.under + Sections.all(root.right) : max(Sections.all(root.left), Sections.all(root.right));
-    property <length> pitch: root.narrow ? Layout.chip-row : clamp(floor((root.height - root.spaces) / max(1, root.most) / 1px) * 1px, 19px, Layout.chip-row);
+    property <length> pitch: root.narrow ? LineShape.pitch : clamp(floor((root.height - root.spaces) / max(1, root.most) / 1px) * 1px, LineShape.least, LineShape.pitch);
     page := ScrollPage {
-        property <length> column: root.narrow ? self.view-width : (self.view-width - 24px) / 2;
+        property <length> column: root.narrow ? self.view-width : (self.view-width - 12px) / 2;
         nav: root.nav;
         content-height: root.most * root.pitch + root.spaces;
         for line[i] in root.left: BuildLineRow {
@@ -82,15 +124,13 @@ export component LinesPage inherits Rectangle {
             width: page.column;
             height: root.pitch;
             line: line;
-            face: root.face;
         }
         for line[i] in root.right: BuildLineRow {
-            x: root.narrow ? 0px : page.column + 24px;
+            x: root.narrow ? 0px : page.column + 12px;
             y: (root.narrow ? root.left.length + i : i) * root.pitch + (root.narrow ? root.under : 0px) + line.section * Sections.gap;
             width: page.column;
             height: root.pitch;
             line: line;
-            face: root.face;
         }
     }
 }
@@ -99,19 +139,16 @@ export component LinesPage inherits Rectangle {
 export component LinesSheet inherits Rectangle {
     in property <[BuildLine]> left;
     in property <[BuildLine]> right;
-    in property <string> face;
-    property <length> pitch: Layout.chip-row;
+    property <length> pitch: LineShape.pitch;
     property <length> under: Sections.under(root.left, root.right);
     min-height: (root.left.length + root.right.length) * root.pitch + root.under + Sections.all(root.right);
     max-height: self.min-height;
     for line[i] in root.left: BuildLineRow {
         y: i * root.pitch + line.section * Sections.gap;
         line: line;
-        face: root.face;
     }
     for line[i] in root.right: BuildLineRow {
         y: (root.left.length + i) * root.pitch + root.under + line.section * Sections.gap;
         line: line;
-        face: root.face;
     }
 }
