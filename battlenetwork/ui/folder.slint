@@ -376,7 +376,7 @@ component LibraryCard inherits Rectangle {
 }
 
 // A group's heading: its words or its element, a line, and how many cards it has.
-component GroupHead inherits Rectangle {
+export component GroupHead inherits Rectangle {
     in property <FolderGroup> group;
     height: 26px;
     Image {
@@ -416,6 +416,65 @@ component GroupHead inherits Rectangle {
         text: root.group.count;
         color: Skin.muted;
         font-size: 12px;
+    }
+}
+
+// The rail beside a library that jumps to its groups: a letter, a number or an icon for each down it, or a word each
+// (`words`), the one in view lit. A press goes to its group (`Nav.choose(Control.lib-jump, group, 0)`).
+export component JumpRail inherits Rectangle {
+    in property <[FolderGroup]> groups;
+    in property <int> group;
+    in property <bool> words;
+    property <length> step: min(root.words ? 128px : 24px, root.height / max(1, root.groups.length));
+    width: 24px;
+    for group[i] in root.groups: Rectangle {
+        y: i * root.step;
+        height: root.step;
+        background: i == root.group ? Skin.action : jump.has-hover ? Skin.tint : transparent;
+        Text {
+            y: CodeText.drop(group.short) * self.font-size;
+            height: parent.height;
+            visible: !root.words;
+            text: group.short;
+            color: i == root.group ? Skin.action-ink : Skin.muted;
+            font-family: Skin.mono;
+            font-size: min(group.short.character-count > 2 ? 10px : 12px, parent.height * 0.85) * CodeText.size(group.short);
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        Image {
+            width: min(16px, parent.height);
+            height: self.width;
+            source: group.icon;
+            image-rendering: self.source.width > 16 ? ImageRendering.smooth : ImageRendering.pixelated;
+        }
+
+        // (A word reads down the rail.)
+        if root.words: Text {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: parent.height - 8px;
+            height: parent.width;
+            transform-rotation: 90deg;
+            text: Skin.upper(group.short);
+            color: i == root.group ? Skin.action-ink : Skin.muted;
+            font-family: Skin.display;
+            font-size: 12px;
+            font-weight: Skin.display-bold;
+            letter-spacing: 1px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        jump := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                Nav.choose(Control.lib-jump, i, 0);
+            }
+        }
     }
 }
 
@@ -511,62 +570,13 @@ export component FolderLibrary inherits Rectangle {
         horizontal-alignment: center;
     }
 
-    // The jump rail: a press goes to its group.
-    if root.rail > 0px: Rectangle {
-        property <length> step: min(FolderView.jump-words ? 128px : 24px, self.height / max(1, FolderView.groups.length));
+    if root.rail > 0px: JumpRail {
         x: parent.width - 24px;
         y: root.top;
-        width: 24px;
         height: parent.height - self.y;
-        for group[i] in FolderView.groups: Rectangle {
-            y: i * parent.step;
-            height: parent.step;
-            background: i == root.group ? Skin.action : jump.has-hover ? Skin.tint : transparent;
-            Text {
-                y: CodeText.drop(group.short) * self.font-size;
-                height: parent.height;
-                visible: !FolderView.jump-words;
-                text: group.short;
-                color: i == root.group ? Skin.action-ink : Skin.muted;
-                font-family: Skin.mono;
-                font-size: min(group.short.character-count > 2 ? 10px : 12px, parent.height * 0.85) * CodeText.size(group.short);
-                font-weight: 700;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-
-            Image {
-                width: min(16px, parent.height);
-                height: self.width;
-                source: group.icon;
-                image-rendering: self.source.width > 16 ? ImageRendering.smooth : ImageRendering.pixelated;
-            }
-
-            // (A word reads down the rail.)
-            if FolderView.jump-words: Text {
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                width: parent.height - 8px;
-                height: parent.width;
-                transform-rotation: 90deg;
-                text: Skin.upper(group.short);
-                color: i == root.group ? Skin.action-ink : Skin.muted;
-                font-family: Skin.display;
-                font-size: 12px;
-                font-weight: Skin.display-bold;
-                letter-spacing: 1px;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-
-            jump := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    Nav.choose(Control.lib-jump, i, 0);
-                }
-            }
-        }
+        groups: FolderView.groups;
+        group: root.group;
+        words: FolderView.jump-words;
     }
 }
 

@@ -22,6 +22,7 @@ import { GridView, RowTouch, ScrollPage } from "@tayne/scroll.slint";
 import { Cut } from "@tayne/shapes.slint";
 import { Label, ProblemNote } from "@tayne/text.slint";
 import { LibraryLine, Name, Number, Sheet } from "cards.slint";
+import { FolderGroup, FolderLine, FolderView, GroupHead, JumpRail } from "folder.slint";
 import { ElementIcon, Face, Held, StatLine, VersionTag } from "parts.slint";
 
 // A program, the library's or a partner's: its name, a note beside it (a partner's held back by the build's ruleset:
@@ -106,6 +107,12 @@ export global PartyView {
     in property <string> search;
     in property <int> sort;
     in property <bool> descending;
+    // The list's groups by its sort, each one's first card, and that they have headings and the rail that jumps to them
+    // (`jump-words`: a word each down it). An app that says so gives `FolderView` its `lines` and `group-at`.
+    in property <[FolderGroup]> groups;
+    in property <[int]> starts: [0];
+    in property <bool> headed;
+    in property <bool> jump-words;
     // What the game's rules have against the party: a phone's line in PARTY's head.
     in property <string> problems;
     // Why what is dragged can't go into the slot it is over (empty: it can, or it is over none): said in the dragged
@@ -628,14 +635,19 @@ component ProgramCard inherits Rectangle {
 }
 
 component PartyLibrary inherits Rectangle {
-    property <length> room: self.width - 12px;
-    property <int> across: max(1, floor((root.room + 6px) / (46px + 6px)));
-    property <length> face: min(64px, floor((root.room + 6px) / min(root.across, max(1, PartyView.navis.length)) / 1px) * 1px - 6px);
+    property <length> rail: PartyView.headed ? 26px : 0px;
+    property <length> room: self.width - root.rail - 12px;
+    property <length> heading: PartyView.headed ? 30px : 0px;
+    property <[FolderLine]> lines: PartyView.headed ? FolderView.lines(root.columns, PartyView.starts, root.count) : [];
+    property <int> line-count: PartyView.headed ? root.lines.length : ceil(root.count / root.columns);
+    property <int> across: max(1, floor((root.width - 12px + 6px) / (46px + 6px)));
+    property <length> face: min(64px, floor((root.width - 12px + 6px) / min(root.across, max(1, PartyView.navis.length)) / 1px) * 1px - 6px);
     property <length> faces: ceil(PartyView.navis.length / root.across) * (root.face + 6px) - 6px;
     property <length> programs-y: 24px + root.faces + 14px;
     property <int> columns: max(1, floor((root.room + 8px) / ((Skin.handheld ? 150px : 200px) + 8px)));
     property <length> card-width: floor((root.room + 8px) / root.columns / 1px) * 1px - 8px;
     property <length> card-height: 92px;
+    property <length> pitch: root.card-height + 8px;
     property <int> count: PartyView.rows.length;
     property <PartyFace> on: PartyView.navis[max(0, PartyView.on)];
     shake := Shake {
@@ -701,40 +713,66 @@ component PartyLibrary inherits Rectangle {
         descending: PartyView.descending;
     }
 
-    GridView {
+    grid := GridView {
         x: 0;
         y: root.programs-y + 70px;
-        width: parent.width;
+        width: root.room + 12px;
         height: max(0px, parent.height - self.y);
         nav: Control.lib-rows;
         count: root.count;
         columns: root.columns;
-        starts: [0];
+        starts: PartyView.headed ? PartyView.starts : [0];
+        heading: root.heading;
         cell-width: root.card-width;
         cell-height: root.card-height;
-        content-height: ceil(root.count / root.columns) * (root.card-height + 8px) - 8px;
+        content-height: root.line-count * root.pitch + (PartyView.headed ? PartyView.starts.length * root.heading : 0px) - 8px;
         mouse-pan: Skin.upright;
-        for program[i] in PartyView.rows: Rectangle {
-            x: mod(i, root.columns) * (root.card-width + 8px);
-            y: floor(i / root.columns) * (root.card-height + 8px);
-            width: root.card-width;
-            height: root.card-height;
-            ProgramCard {
-                x: i == PartyView.refused ? shake.dx : 0px;
+        for at in root.line-count: row := Rectangle {
+            property <FolderLine> line: PartyView.headed ? root.lines[at] : { first: at * root.columns, count: min(root.columns, root.count - at * root.columns), group: -1, begins: false, above: at };
+            property <length> over: self.line.begins ? root.heading : 0px;
+            x: 0;
+            y: self.line.above * root.pitch + (self.line.group + 1) * root.heading - self.over;
+            width: root.room;
+            height: root.card-height + self.over;
+            if row.line.begins: GroupHead {
+                x: 0;
+                y: 0;
                 width: parent.width;
-                row-data: program;
-                effects: program.effects;
-                away: program.why != "" || PartyView.whose == "";
-                hover: touch.has-hover;
+                group: PartyView.groups[row.line.group];
             }
+            for k in row.line.count: Rectangle {
+                property <int> index: row.line.first + k;
+                property <PartyRow> program: PartyView.rows[self.index];
+                x: k * (root.card-width + 8px);
+                y: row.over;
+                width: root.card-width;
+                height: root.card-height;
+                ProgramCard {
+                    x: parent.index == PartyView.refused ? shake.dx : 0px;
+                    width: parent.width;
+                    row-data: parent.program;
+                    effects: parent.program.effects;
+                    away: parent.program.why != "" || PartyView.whose == "";
+                    hover: touch.has-hover;
+                }
 
-            touch := RowTouch {
-                nav: Control.lib-rows;
-                nav-index: i;
-                drag: Skin.upright ? Control.none : Control.lib-rows;
-                describes: true;
+                touch := RowTouch {
+                    nav: Control.lib-rows;
+                    nav-index: parent.index;
+                    drag: Skin.upright ? Control.none : Control.lib-rows;
+                    describes: true;
+                }
             }
         }
+    }
+
+    if root.rail > 0px: JumpRail {
+        x: parent.width - 24px;
+        y: grid.y;
+        height: grid.height;
+        groups: PartyView.groups;
+        group: FolderView.group-at(root.columns, PartyView.starts, root.count, grid.scroll, root.pitch, root.heading);
+        words: PartyView.jump-words;
     }
 }
 

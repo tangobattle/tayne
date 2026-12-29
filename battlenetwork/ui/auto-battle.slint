@@ -20,7 +20,7 @@ import { PanelBack } from "@tayne/panels.slint";
 import { GridView, RowTouch, ScrollPage } from "@tayne/scroll.slint";
 import { Label, ProblemNote } from "@tayne/text.slint";
 import { LibraryLine, Name, Number, Sheet, Slant } from "cards.slint";
-import { Art, ChipCard, ChipCardShape, FolderCard } from "folder.slint";
+import { Art, ChipCard, ChipCardShape, FolderCard, FolderGroup, FolderLine, FolderView, GroupHead, JumpRail } from "folder.slint";
 import { ChipDetail, ChipTone, ElementIcon, Held } from "parts.slint";
 
 // A list of the places: its name, how many of its places hold a chip, and where its title is: how many lines of places
@@ -79,6 +79,12 @@ export global AutoBattleView {
     in property <string> search;
     in property <int> sort;
     in property <bool> descending;
+    // The list's groups by its sort, each one's first card, and that they have headings and the rail that jumps to them
+    // (`jump-words`: a word each down it). An app that says so gives `FolderView` its `lines` and `group-at`.
+    in property <[FolderGroup]> groups;
+    in property <[int]> starts: [0];
+    in property <bool> headed;
+    in property <bool> jump-words;
     in property <int> refused: -1;
     in property <int> refused-seq;
     in property <bool> in-library;
@@ -472,7 +478,11 @@ component UsesField inherits Rectangle {
 }
 
 component PlacesLibrary inherits Rectangle {
-    property <length> room: self.width - 12px;
+    property <length> rail: AutoBattleView.headed ? 26px : 0px;
+    property <length> room: self.width - root.rail - 12px;
+    property <length> heading: AutoBattleView.headed ? 30px : 0px;
+    property <[FolderLine]> lines: AutoBattleView.headed ? FolderView.lines(root.columns, AutoBattleView.starts, root.count) : [];
+    property <int> line-count: AutoBattleView.headed ? root.lines.length : ceil(root.count / root.columns);
     property <int> columns: max(1, floor((root.room + 8px) / ((Skin.handheld ? 92px : 110px) + 8px)));
     property <length> card-width: floor((root.room + 8px) / root.columns / 1px) * 1px - 8px;
     property <length> card-height: AutoBattleView.plain ? 52px : ChipCardShape.high(root.card-width);
@@ -530,27 +540,38 @@ component PlacesLibrary inherits Rectangle {
     grid := GridView {
         x: 0;
         y: root.top + 48px;
-        width: parent.width;
+        width: root.room + 12px;
         height: parent.height - self.y;
         nav: Control.lib-rows;
         count: root.count;
         columns: root.columns;
-        starts: [0];
+        starts: AutoBattleView.headed ? AutoBattleView.starts : [0];
+        heading: root.heading;
         cell-width: root.card-width;
         cell-height: root.card-height;
-        content-height: ceil(root.count / root.columns) * root.pitch - 8px;
+        content-height: root.line-count * root.pitch + (AutoBattleView.headed ? AutoBattleView.starts.length * root.heading : 0px) - 8px;
         mouse-pan: Skin.upright;
-        for line in ceil(root.count / root.columns): Rectangle {
+        for at in root.line-count: row := Rectangle {
+            property <FolderLine> line: AutoBattleView.headed ? root.lines[at] : { first: at * root.columns, count: min(root.columns, root.count - at * root.columns), group: -1, begins: false, above: at };
+            property <length> over: self.line.begins ? root.heading : 0px;
             x: 0;
-            y: line * root.pitch;
+            y: self.line.above * root.pitch + (self.line.group + 1) * root.heading - self.over;
             width: root.room;
-            height: root.card-height;
+            height: root.card-height + self.over;
             // (Only what is in view is made, and a line past each end of it.)
             if self.y < grid.scroll + grid.height + root.pitch && self.y + self.height > grid.scroll - root.pitch: Rectangle {
-                for k in min(root.columns, root.count - line * root.columns): Rectangle {
-                    property <int> index: line * root.columns + k;
+                if row.line.begins: GroupHead {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    group: AutoBattleView.groups[row.line.group];
+                }
+                for k in row.line.count: Rectangle {
+                    property <int> index: row.line.first + k;
                     x: k * (root.card-width + 8px);
+                    y: row.over;
                     width: root.card-width;
+                    height: root.card-height;
                     ChipCard {
                         x: parent.index == AutoBattleView.refused ? shake.dx : 0px;
                         width: parent.width;
@@ -579,6 +600,15 @@ component PlacesLibrary inherits Rectangle {
         font-family: Skin.body;
         font-size: 13px;
         horizontal-alignment: center;
+    }
+
+    if root.rail > 0px: JumpRail {
+        x: parent.width - 24px;
+        y: grid.y;
+        height: grid.height;
+        groups: AutoBattleView.groups;
+        group: FolderView.group-at(root.columns, AutoBattleView.starts, root.count, grid.scroll, root.pitch, root.heading);
+        words: AutoBattleView.jump-words;
     }
 }
 

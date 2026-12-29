@@ -19,6 +19,7 @@ import { GridView, ListView, RowTouch } from "@tayne/scroll.slint";
 import { Cut } from "@tayne/shapes.slint";
 import { Label, ProblemNote } from "@tayne/text.slint";
 import { LibraryLine, Meter, Name, Number, Sheet, Slant } from "cards.slint";
+import { FolderGroup, FolderLine, FolderView, GroupHead, JumpRail } from "folder.slint";
 import { EffectLine, Facts } from "navicust.slint";
 import { Held, VersionMark, VersionTag } from "parts.slint";
 
@@ -97,6 +98,12 @@ export global PatchCardsView {
     in property <string> search;
     in property <int> sort;
     in property <bool> descending;
+    // The list's groups by its sort, each one's first card, and that they have headings and the rail that jumps to them
+    // (`jump-words`: a word each down it). An app that says so gives `FolderView` its `lines` and `group-at`.
+    in property <[FolderGroup]> groups;
+    in property <[int]> starts: [0];
+    in property <bool> headed;
+    in property <bool> jump-words;
     // The row that was refused, counted: it shakes.
     in property <int> refused: -1;
     in property <int> refused-seq;
@@ -455,7 +462,11 @@ component PrintedLook inherits Rectangle {
 }
 
 component CardsLibrary inherits Rectangle {
-    property <length> room: self.width - 12px;
+    property <length> rail: PatchCardsView.headed ? 26px : 0px;
+    property <length> room: self.width - root.rail - 12px;
+    property <length> heading: PatchCardsView.headed ? 30px : 0px;
+    property <[FolderLine]> lines: PatchCardsView.headed ? FolderView.lines(root.columns, PatchCardsView.starts, root.count) : [];
+    property <int> line-count: PatchCardsView.headed ? root.lines.length : ceil(root.count / root.columns);
     property <int> columns: max(1, floor((root.room + 8px) / ((Skin.handheld ? 156px : 222px) + 8px)));
     property <length> card-width: floor((root.room + 8px) / root.columns / 1px) * 1px - 8px;
     property <length> card-height: (PatchCardsView.pictured ? floor((root.card-width - 2px) / Printed.shape / 1px) * 1px : 0px) + 62px;
@@ -478,27 +489,38 @@ component CardsLibrary inherits Rectangle {
     grid := GridView {
         x: 0;
         y: 48px;
-        width: parent.width;
+        width: root.room + 12px;
         height: parent.height - self.y;
         nav: Control.lib-rows;
         count: root.count;
         columns: root.columns;
-        starts: [0];
+        starts: PatchCardsView.headed ? PatchCardsView.starts : [0];
+        heading: root.heading;
         cell-width: root.card-width;
         cell-height: root.card-height;
-        content-height: ceil(root.count / root.columns) * root.pitch - 8px;
+        content-height: root.line-count * root.pitch + (PatchCardsView.headed ? PatchCardsView.starts.length * root.heading : 0px) - 8px;
         mouse-pan: Skin.upright;
-        for line in ceil(root.count / root.columns): Rectangle {
+        for at in root.line-count: row := Rectangle {
+            property <FolderLine> line: PatchCardsView.headed ? root.lines[at] : { first: at * root.columns, count: min(root.columns, root.count - at * root.columns), group: -1, begins: false, above: at };
+            property <length> over: self.line.begins ? root.heading : 0px;
             x: 0;
-            y: line * root.pitch;
+            y: self.line.above * root.pitch + (self.line.group + 1) * root.heading - self.over;
             width: root.room;
-            height: root.card-height;
+            height: root.card-height + self.over;
             // (Only what is in view is made, and a line past each end of it.)
             if self.y < grid.scroll + grid.height + root.pitch && self.y + self.height > grid.scroll - root.pitch: Rectangle {
-                for k in min(root.columns, root.count - line * root.columns): Rectangle {
-                    property <int> index: line * root.columns + k;
+                if row.line.begins: GroupHead {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    group: PatchCardsView.groups[row.line.group];
+                }
+                for k in row.line.count: Rectangle {
+                    property <int> index: row.line.first + k;
                     x: k * (root.card-width + 8px);
+                    y: row.over;
                     width: root.card-width;
+                    height: root.card-height;
                     PrintedLook {
                         x: parent.index == PatchCardsView.refused ? shake.dx : 0px;
                         width: parent.width;
@@ -534,6 +556,15 @@ component CardsLibrary inherits Rectangle {
         font-family: Skin.body;
         font-size: 13px;
         horizontal-alignment: center;
+    }
+
+    if root.rail > 0px: JumpRail {
+        x: parent.width - 24px;
+        y: grid.y;
+        height: grid.height;
+        groups: PatchCardsView.groups;
+        group: FolderView.group-at(root.columns, PatchCardsView.starts, root.count, grid.scroll, root.pitch, root.heading);
+        words: PatchCardsView.jump-words;
     }
 }
 

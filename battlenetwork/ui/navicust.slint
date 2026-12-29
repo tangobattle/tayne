@@ -31,6 +31,7 @@ import { GridView } from "@tayne/scroll.slint";
 import { ArrowLeft, ArrowRight, Cut } from "@tayne/shapes.slint";
 import { Label } from "@tayne/text.slint";
 import { Direction, HeldMark, Name, Number } from "cards.slint";
+import { FolderGroup, FolderLine, FolderView, GroupHead, JumpRail } from "folder.slint";
 import { Held } from "parts.slint";
 
 // What the board has at a cell: nothing (BN6's corners), a cell of the board, or one of its out-of-bounds ring.
@@ -203,6 +204,12 @@ export global NavicustView {
     in property <[ProgramRow]> programs;
     in property <int> sort;
     in property <bool> descending;
+    // The list's groups by its sort, each one's first card, and that they have headings and the rail that jumps to them
+    // (`jump-words`: a word each down it). An app that says so gives `FolderView` its `lines` and `group-at`.
+    in property <[FolderGroup]> groups;
+    in property <[int]> starts: [0];
+    in property <bool> headed;
+    in property <bool> jump-words;
     // The search over the list: the programs whose names hold it.
     in property <string> search;
     // The cursor is in the list: its title is lit, the board's isn't.
@@ -1232,7 +1239,11 @@ component ProgramCardView inherits Rectangle {
 // The programs: their search, their sort, and a card each. With a piece in hand and the pointer over them, a click puts it
 // away.
 component Programs inherits Rectangle {
-    property <length> room: self.width - 12px;
+    property <length> rail: NavicustView.headed ? 26px : 0px;
+    property <length> room: self.width - root.rail - 12px;
+    property <length> heading: NavicustView.headed ? 30px : 0px;
+    property <[FolderLine]> lines: NavicustView.headed ? FolderView.lines(root.columns, NavicustView.starts, root.count) : [];
+    property <int> line-count: NavicustView.headed ? root.lines.length : ceil(root.count / root.columns);
     property <int> columns: max(1, floor((root.room + 8px) / (228px + 8px)));
     property <length> card-width: floor((root.room + 8px) / root.columns / 1px) * 1px - 8px;
     property <int> count: NavicustView.programs.length;
@@ -1266,30 +1277,39 @@ component Programs inherits Rectangle {
     grid := GridView {
         x: 0;
         y: 48px;
-        width: parent.width;
+        width: root.room + 12px;
         height: parent.height - self.y;
         nav: Control.programs;
         count: root.count;
         columns: root.columns;
-        starts: [0];
+        starts: NavicustView.headed ? NavicustView.starts : [0];
+        heading: root.heading;
         cell-width: root.card-width;
         cell-height: 106px;
-        content-height: ceil(root.count / root.columns) * root.pitch - 8px;
+        content-height: root.line-count * root.pitch + (NavicustView.headed ? NavicustView.starts.length * root.heading : 0px) - 8px;
         // (A mouse's drag of a card takes its program to the board; the wheel scrolls.)
         mouse-pan: false;
-        for line in ceil(root.count / root.columns): Rectangle {
+        for at in root.line-count: row := Rectangle {
+            property <FolderLine> line: NavicustView.headed ? root.lines[at] : { first: at * root.columns, count: min(root.columns, root.count - at * root.columns), group: -1, begins: false, above: at };
+            property <length> over: self.line.begins ? root.heading : 0px;
             x: 0;
-            y: line * root.pitch;
+            y: self.line.above * root.pitch + (self.line.group + 1) * root.heading - self.over;
             width: root.room;
-            height: 106px;
+            height: 106px + self.over;
             // (Only what is in view is made, and a line past each end of it.)
             if self.y < grid.scroll + grid.height + root.pitch && self.y + self.height > grid.scroll - root.pitch: Rectangle {
-                for k in min(root.columns, root.count - line * root.columns): ProgramCardView {
-                    x: k * (root.card-width + 8px);
+                if row.line.begins: GroupHead {
+                    x: 0;
                     y: 0;
+                    width: parent.width;
+                    group: NavicustView.groups[row.line.group];
+                }
+                for k in row.line.count: ProgramCardView {
+                    x: k * (root.card-width + 8px);
+                    y: row.over;
                     width: root.card-width;
                     height: 106px;
-                    index: line * root.columns + k;
+                    index: row.line.first + k;
                     program: NavicustView.programs[self.index];
                 }
             }
@@ -1313,6 +1333,15 @@ component Programs inherits Rectangle {
         height: root.height - 42px;
         shown: NavicustView.over-list;
         text: Skin.upper(Words.click-to-put-away);
+    }
+
+    if root.rail > 0px: JumpRail {
+        x: parent.width - 24px;
+        y: grid.y;
+        height: grid.height;
+        groups: NavicustView.groups;
+        group: FolderView.group-at(root.columns, NavicustView.starts, root.count, grid.scroll, root.pitch, root.heading);
+        words: NavicustView.jump-words;
     }
 }
 
