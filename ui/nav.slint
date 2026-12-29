@@ -75,6 +75,9 @@ export global Nav {
     // A list's rows (`ListView`): how many, how far apart, how tall, how far scrolled, and how much of its width
     // the rows take.
     callback list(Control, int, length, length, length, length);
+    // The rows of a list told above are cells (`GridView`): how many to a line, each group's first, how tall a group's
+    // heading is, how wide a cell, and how far apart the columns.
+    callback grid(Control, int, [int], length, length, length);
     // A scrolling page: where its view is, how tall what it holds is and how far it is scrolled.
     callback page(Control, length, length, length, length, length, length);
     // A click or a tap on a control, on the arrow of a stepper (-1 or 1), on a choice.

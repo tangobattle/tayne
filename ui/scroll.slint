@@ -359,3 +359,71 @@ export component ListView inherits Rectangle {
         }
     }
 }
+
+// A list whose rows are cells, several to a line, in groups each under a heading: focused as a list is (`Nav.index` the
+// cell), the arrows go by its lines and columns, and the focused cell is scrolled into view, with the heading over its
+// group's first line. `starts` is each group's first cell. The cells and the headings are the screen's own, put inside it
+// where the app's lines of it say (tayne's `Grid::lines`), and `content-height` is how tall they are together. A cell
+// holds its own `RowTouch`.
+export component GridView inherits Rectangle {
+    in property <Control> nav;
+    in property <int> count;
+    in property <int> columns: 1;
+    in property <[int]> starts;
+    in property <length> heading;
+    in property <length> cell-width;
+    in property <length> cell-height;
+    in property <length> gap: 8px;
+    in property <length> content-height;
+    // A mouse's drag scrolls it (a touch's always does).
+    in property <bool> mouse-pan: true;
+    out property <length> view-width: scroller.view-width;
+    // How far down what is in view begins, a slide under way with it.
+    out property <length> scroll: scroller.scroll - scroller.offset;
+    function tell() {
+        Nav.grid(root.nav, root.columns, root.starts, root.heading, root.cell-width, root.cell-width + root.gap);
+    }
+    scroller := Scroller {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        nav: root.nav;
+        list: true;
+        count: root.count;
+        pitch: root.cell-height + root.gap;
+        row-height: root.cell-height;
+        content: root.content-height;
+        content-y <=> flick.content-y;
+    }
+
+    flick := Flickable {
+        x: 0;
+        y: 0;
+        width: scroller.view-width;
+        height: parent.height;
+        content-width: self.width;
+        content-height: scroller.content-height;
+        mouse-drag-pan-enabled: root.mouse-pan;
+        Rectangle {
+            y: scroller.offset;
+            @children
+        }
+    }
+
+    init => {
+        tell();
+    }
+    changed columns => {
+        tell();
+    }
+    changed starts => {
+        tell();
+    }
+    changed heading => {
+        tell();
+    }
+    changed cell-width => {
+        tell();
+    }
+}

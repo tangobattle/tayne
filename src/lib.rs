@@ -31,7 +31,9 @@ mod scroll;
 
 pub use app::{App, Focus};
 pub use held::Held;
-pub use nav::{Did, Direction, Key, Kind, Nav, Rect, Registry, in_zones, neighbor, reading_order};
+pub use nav::{
+    Did, Direction, Grid, GridCell, GridLine, Key, Kind, Nav, Rect, Registry, in_zones, neighbor, reading_order,
+};
 pub use scroll::Scroll;
 #[doc(hidden)]
 pub use slint;

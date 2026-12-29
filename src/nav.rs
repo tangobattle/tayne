@@ -126,6 +126,173 @@ struct List {
     row_width: f32,
     scroll: f32,
     alive: u32,
+    /// Its rows are cells, several to a line ([`Grid`]): `pitch` is then its lines', `row_height` a cell's.
+    grid: Option<Grid>,
+}
+
+impl List {
+    /// Where row `i` is, from the top left of what the list holds.
+    fn place(&self, i: i32) -> Rect {
+        let (x, y, w) = match &self.grid {
+            Some(g) => {
+                let at = g.cell(i);
+                (
+                    at.column as f32 * g.across,
+                    at.line as f32 * self.pitch + (at.group + 1) as f32 * g.heading,
+                    g.width,
+                )
+            }
+            None => (0.0, i as f32 * self.pitch, self.row_width),
+        };
+        Rect {
+            x,
+            y,
+            w,
+            h: self.row_height,
+        }
+    }
+
+    /// Where row `i` is in the window, as the list is scrolled, whether or not it is in view.
+    fn row(&self, i: i32) -> Rect {
+        let at = self.place(i);
+        Rect {
+            x: self.view.x + at.x,
+            y: self.view.y + at.y - self.scroll,
+            ..at
+        }
+    }
+
+    /// What is scrolled into view for row `i`: the row, with its group's heading where it is in the group's first line.
+    fn shown_for(&self, i: i32) -> Rect {
+        let row = self.row(i);
+        match &self.grid {
+            Some(g) if g.first_line(i) => Rect {
+                y: row.y - g.heading,
+                h: row.h + g.heading,
+                ..row
+            },
+            _ => row,
+        }
+    }
+
+    /// The row an arrow goes to from row `i`, if there is one in the list that way.
+    fn step(&self, i: i32, dir: Direction) -> Option<i32> {
+        let to = match (&self.grid, dir) {
+            (Some(g), _) => return g.step(i, dir, self.rows),
+            (None, Direction::Up) => i - 1,
+            (None, Direction::Down) => i + 1,
+            _ => return None,
+        };
+        (0..self.rows).contains(&to).then_some(to)
+    }
+}
+
+/// How a list's cells are laid out (the markup's `GridView`): in groups, each under a heading, `columns` to a line, each
+/// group beginning a line of its own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Grid {
+    columns: i32,
+    /// Each group's first cell, in order, the first of them 0.
+    starts: Vec<i32>,
+    /// How tall a heading is, how wide a cell, and how far apart the columns.
+    heading: f32,
+    width: f32,
+    across: f32,
+}
+
+/// Where a cell is in a [`Grid`]: its line, counting every group's, its column and its group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GridCell {
+    pub line: i32,
+    pub column: i32,
+    pub group: i32,
+}
+
+/// A line of a [`Grid`]'s cells: the first of them, how many, its group, and whether it is the group's first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GridLine {
+    pub first: i32,
+    pub count: i32,
+    pub group: i32,
+    pub begins: bool,
+}
+
+impl Grid {
+    pub fn new(columns: i32, starts: Vec<i32>) -> Grid {
+        Grid {
+            columns: columns.max(1),
+            starts,
+            ..Grid::default()
+        }
+    }
+
+    /// The group of cell `i`.
+    fn group(&self, i: i32) -> usize {
+        self.starts.partition_point(|&s| s <= i).saturating_sub(1)
+    }
+
+    fn start(&self, group: usize) -> i32 {
+        self.starts.get(group).copied().unwrap_or(0)
+    }
+
+    pub fn cell(&self, i: i32) -> GridCell {
+        let group = self.group(i);
+        let before: i32 = (0..group)
+            .map(|g| self.lines_of(self.start(g + 1) - self.start(g)))
+            .sum();
+        let within = i - self.start(group);
+        GridCell {
+            line: before + within / self.columns,
+            column: within % self.columns,
+            group: group as i32,
+        }
+    }
+
+    fn lines_of(&self, cells: i32) -> i32 {
+        (cells.max(0) + self.columns - 1) / self.columns
+    }
+
+    /// Whether cell `i` is in its group's first line.
+    fn first_line(&self, i: i32) -> bool {
+        i - self.start(self.group(i)) < self.columns
+    }
+
+    /// The lines of `count` cells, in order.
+    pub fn lines(&self, count: i32) -> Vec<GridLine> {
+        let mut lines = Vec::new();
+        for (group, &start) in self.starts.iter().enumerate() {
+            let end = self.starts.get(group + 1).copied().unwrap_or(count).min(count);
+            let mut first = start;
+            while first < end {
+                lines.push(GridLine {
+                    first,
+                    count: (end - first).min(self.columns),
+                    group: group as i32,
+                    begins: first == start,
+                });
+                first += self.columns;
+            }
+        }
+        lines
+    }
+
+    /// The cell an arrow goes to from cell `i` of `count`: beside it in its line, or in the line over or under it the one
+    /// in its column (the last, where that line is shorter).
+    fn step(&self, i: i32, dir: Direction, count: i32) -> Option<i32> {
+        let lines = self.lines(count);
+        let at = self.cell(i);
+        let line = lines.get(at.line as usize)?;
+        let other = |to: i32| {
+            let to = lines.get(usize::try_from(to).ok()?)?;
+            Some(to.first + at.column.min(to.count - 1))
+        };
+        match dir {
+            Direction::Left => (at.column > 0).then(|| i - 1),
+            Direction::Right => (at.column + 1 < line.count).then(|| i + 1),
+            Direction::Up => other(at.line - 1),
+            Direction::Down => other(at.line + 1),
+        }
+    }
 }
 
 /// Where every focusable thing on screen is. The markup fills it ([`App::connect`]); a control leaves it when it
@@ -275,6 +442,26 @@ impl<A: App> Registry<A> {
         Registry::changed(registry);
     }
 
+    /// List `id`'s rows are cells ([`Grid`]): how many to a line, each group's first, how tall the groups' headings are,
+    /// how wide a cell is and how far apart the columns.
+    pub fn grid(
+        registry: &Rc<RefCell<Self>>,
+        id: A::Control,
+        columns: i32,
+        starts: Vec<i32>,
+        heading: f32,
+        width: f32,
+        across: f32,
+    ) {
+        registry.borrow_mut().lists.entry(id).or_default().grid = Some(Grid {
+            heading,
+            width,
+            across,
+            ..Grid::new(columns, starts)
+        });
+        Registry::changed(registry);
+    }
+
     /// A page's or a list's view, how far it is scrolled, and how far it can be, where it is laid out and can
     /// scroll.
     fn scrolling(&self, id: A::Control) -> Option<(Rect, f32, f32)> {
@@ -346,13 +533,12 @@ impl<A: App> Registry<A> {
     pub fn rect(&self, key: &Key<A::Control>) -> Option<Rect> {
         match self.lists.get(&key.id) {
             Some(l) => {
-                let y = l.view.y + key.index as f32 * l.pitch - l.scroll;
-                let (top, bottom) = (y.max(l.view.y), (y + l.row_height).min(l.view.bottom()));
+                let row = l.row(key.index);
+                let (top, bottom) = (row.y.max(l.view.y), row.bottom().min(l.view.bottom()));
                 Some(Rect {
-                    x: l.view.x,
                     y: top,
-                    w: l.row_width,
                     h: (bottom - top).max(0.0),
+                    ..row
                 })
             }
             None => self.items.get(key).map(|i| i.rect),
@@ -419,9 +605,11 @@ impl<A: App> Registry<A> {
     pub fn at(&self, (x, y): (f32, f32)) -> Option<Key<A::Control>> {
         let inside = |r: &Rect| x >= r.x && x < r.right() && y >= r.y && y < r.bottom();
         let row = self.lists.iter().filter(|(_, l)| inside(&l.view)).find_map(|(&id, l)| {
-            self.row_at(id, y)
-                .filter(|r| (0..l.rows).contains(r))
-                .map(|r| Key::new(id, r))
+            let row = match &l.grid {
+                Some(_) => (0..l.rows).find(|&r| inside(&l.row(r))),
+                None => self.row_at(id, y).filter(|r| (0..l.rows).contains(r)),
+            };
+            row.map(|r| Key::new(id, r))
         });
         row.or_else(|| {
             self.items
@@ -1020,16 +1208,7 @@ impl<A: App> Nav<A> {
         let Some(key) = &self.focus else { return };
         let registry = self.registry.borrow();
         let (name, view, at, rect) = match registry.lists.get(&key.id) {
-            Some(l) => {
-                let y = l.view.y + key.index as f32 * l.pitch - l.scroll;
-                let row = Rect {
-                    x: l.view.x,
-                    y,
-                    w: l.row_width,
-                    h: l.row_height,
-                };
-                (key.id, l.view, row, row)
-            }
+            Some(l) => (key.id, l.view, l.row(key.index), l.shown_for(key.index)),
             None => {
                 let (Some((name, view)), Some(rect)) = (registry.page_of(key.id), registry.rect(key)) else {
                     return;
@@ -1121,11 +1300,11 @@ impl<A: App> Nav<A> {
         let dy = {
             let registry = self.registry.borrow();
             let Some(l) = registry.lists.get(&id) else { return false };
-            let y = l.view.y + index as f32 * l.pitch - l.scroll;
-            if y < l.view.y {
-                y - l.view.y
-            } else if y + l.row_height > l.view.bottom() {
-                y + l.row_height - l.view.bottom()
+            let row = l.shown_for(index);
+            if row.y < l.view.y {
+                row.y - l.view.y
+            } else if row.bottom() > l.view.bottom() {
+                row.bottom() - l.view.bottom()
             } else {
                 return true;
             }
@@ -1166,14 +1345,8 @@ impl<A: App> Nav<A> {
                 return Did::Step(key, step);
             }
             // A list's rows first.
-            let row = registry.lists.get(&key.id).and_then(|l| {
-                let to = match dir {
-                    Direction::Up => key.index - 1,
-                    Direction::Down => key.index + 1,
-                    _ => return None,
-                };
-                (0..l.rows).contains(&to).then(|| Key::new(key.id, to))
-            });
+            let list = registry.lists.get(&key.id);
+            let row = list.and_then(|l| l.step(key.index, dir)).map(|to| Key::new(key.id, to));
             row.or_else(|| registry.next(&key, dir, self.scope(), &self.row_of()))
         };
         if let Some(next) = next {
@@ -1237,7 +1410,8 @@ impl<A: App> Nav<A> {
             let registry = self.registry.borrow();
             let l = registry.lists.get(&key.id).filter(|l| l.rows > 0)?;
             let by = if page {
-                by.saturating_mul(((l.view.h / l.pitch.max(1.0)).floor() as i32 - 1).max(1))
+                let lines = ((l.view.h / l.pitch.max(1.0)).floor() as i32 - 1).max(1);
+                by.saturating_mul(lines * l.grid.as_ref().map_or(1, |g| g.columns))
             } else {
                 by
             };

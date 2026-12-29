@@ -98,8 +98,13 @@ macro_rules! app {
                 nav.on_page(move |id, x, y, w, h, content, scroll| {
                     Registry::page(&r, id, Rect { x, y, w, h }, content, scroll)
                 });
+                let r = registry.clone();
                 nav.on_list(move |id, rows, pitch, row_height, scroll, row_width| {
-                    Registry::list(&registry, id, rows, pitch, row_height, scroll, row_width)
+                    Registry::list(&r, id, rows, pitch, row_height, scroll, row_width)
+                });
+                nav.on_grid(move |id, columns, starts, heading, width, across| {
+                    let starts = $crate::slint::Model::iter(&starts).collect();
+                    Registry::grid(&registry, id, columns, starts, heading, width, across)
                 });
             }
 

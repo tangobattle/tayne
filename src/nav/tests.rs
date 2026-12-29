@@ -1,4 +1,5 @@
 use super::*;
+use crate::nav::{GridCell, GridLine};
 use std::cell::Cell;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -549,4 +550,62 @@ fn a_page_hides_what_is_scrolled_out_from_outside() {
     };
     assert_eq!(ids(C::New), [C::SetName]);
     assert_eq!(ids(C::SetName), [C::New, C::SetLast]);
+}
+
+/// A list of cells in groups: the arrows go by lines and columns, over from one group to the next, a shorter line's last
+/// cell taken where the column has none; and each cell is where the headings and the lines before it put it.
+#[test]
+fn a_grid_goes_by_lines_and_columns() {
+    let grid = Grid::new(3, vec![0, 4, 5]);
+    let line = |first, count, group, begins| GridLine {
+        first,
+        count,
+        group,
+        begins,
+    };
+    assert_eq!(
+        grid.lines(9),
+        [
+            line(0, 3, 0, true),
+            line(3, 1, 0, false),
+            line(4, 1, 1, true),
+            line(5, 3, 2, true),
+            line(8, 1, 2, false)
+        ]
+    );
+    for (i, l) in grid.lines(9).iter().enumerate() {
+        for c in 0..l.count {
+            assert_eq!(
+                grid.cell(l.first + c),
+                GridCell {
+                    line: i as i32,
+                    column: c,
+                    group: l.group
+                }
+            );
+        }
+    }
+    let go = |i, dir| grid.step(i, dir, 9);
+    assert_eq!(
+        (go(0, Direction::Left), go(0, Direction::Right), go(2, Direction::Right)),
+        (None, Some(1), None)
+    );
+    assert_eq!(
+        (go(2, Direction::Down), go(3, Direction::Down), go(4, Direction::Down)),
+        (Some(3), Some(4), Some(5))
+    );
+    assert_eq!(
+        (go(7, Direction::Up), go(0, Direction::Up), go(8, Direction::Down)),
+        (Some(4), None, None)
+    );
+
+    let screen = Screen::new();
+    let _list = screen.list(C::Builds, rect(10.0, 20.0, 400.0, 300.0), 9, 100.0, 0.0);
+    let r = screen.nav.registry();
+    Registry::grid(&r, C::Builds, 3, vec![0, 4, 5], 30.0, 90.0, 98.0);
+    let r = r.borrow();
+    assert_eq!(r.rect(&Key::new(C::Builds, 1)), Some(rect(108.0, 50.0, 90.0, 98.0)));
+    assert_eq!(r.rect(&Key::new(C::Builds, 4)), Some(rect(10.0, 280.0, 90.0, 40.0)));
+    assert_eq!(r.at((110.0, 60.0)), Some(Key::new(C::Builds, 1)));
+    assert_eq!(r.at((110.0, 30.0)), None);
 }
