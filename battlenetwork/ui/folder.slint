@@ -979,33 +979,46 @@ component Fact inherits Rectangle {
     }
 }
 
-// How high the strip is: its chip's whole picture, three times the size the games draw it at.
-export global StripShape {
-    out property <length> art-width: 168px;
-    out property <length> art-height: 144px;
-    out property <length> tall: self.art-height + 2px;
-}
-
 export component FolderStrip inherits Rectangle {
-    height: StripShape.tall;
     property <FolderDetail> detail: FolderView.detail;
-    property <length> words: StripShape.art-width + 17px;
+    property <length> words: 168px;
     clip: true;
     PanelBack { }
 
     if root.detail.there: Rectangle {
-        Art {
+        Rectangle {
             x: 1px;
             y: 1px;
-            width: StripShape.art-width;
-            height: StripShape.art-height;
-            alone: true;
-            chip: root.detail.card.chip;
+            width: 156px;
+            height: parent.height - 2px;
+            clip: true;
+            Art {
+                x: 0;
+                y: (parent.height - self.height) / 2;
+                width: 156px;
+                height: 134px;
+                alone: true;
+                chip: root.detail.card.chip;
+            }
+
+            Path {
+                x: parent.width - 34px;
+                y: 0;
+                width: 35px;
+                height: parent.height;
+                viewbox-width: 35;
+                viewbox-height: self.height / 1px;
+                fill: Skin.panel.with-alpha(1);
+                MoveTo { x: 35; y: 0; }
+                LineTo { x: 35; y: (root.height - 2px) / 1px; }
+                LineTo { x: 0; y: (root.height - 2px) / 1px; }
+                Close { }
+            }
         }
 
         Image {
             x: root.words;
-            y: 14px;
+            y: 12px;
             width: 20px;
             height: 20px;
             source: root.detail.card.icon;
@@ -1014,7 +1027,7 @@ export component FolderStrip inherits Rectangle {
 
         name := Name {
             x: root.words + 28px;
-            y: 12px;
+            y: 10px;
             width: min(self.natural + 2px, max(0px, parent.width - self.x - 40px));
             height: 24px;
             text: root.detail.card.name;
@@ -1025,7 +1038,7 @@ export component FolderStrip inherits Rectangle {
 
         ElementIcon {
             x: name.x + name.width + 10px;
-            y: 15px;
+            y: 13px;
             width: 18px;
             height: 18px;
             source: root.detail.card.element;
@@ -1033,9 +1046,9 @@ export component FolderStrip inherits Rectangle {
 
         Text {
             x: root.words;
-            y: 42px;
+            y: 37px;
             width: parent.width - self.x - 16px;
-            height: 56px;
+            height: 36px;
             text: root.detail.problem != "" ? root.detail.problem : root.detail.description;
             color: root.detail.problem != "" ? Skin.bad : Skin.muted;
             font-family: Skin.body;
@@ -1047,7 +1060,7 @@ export component FolderStrip inherits Rectangle {
 
         HorizontalLayout {
             x: root.words;
-            y: 108px;
+            y: 78px;
             width: self.preferred-width;
             height: 26px;
             spacing: 18px;
@@ -1073,7 +1086,7 @@ export component FolderStrip inherits Rectangle {
         // Its codes, with how many of each the folder holds: a press goes to its card.
         HorizontalLayout {
             x: parent.width - self.width - 14px;
-            y: 104px;
+            y: 74px;
             width: self.preferred-width;
             height: 30px;
             spacing: 5px;
@@ -1124,7 +1137,7 @@ export component FolderStrip inherits Rectangle {
 export component FolderTab inherits Rectangle {
     property <length> left: Skin.upright ? self.width : Held.sideways ? floor(self.width * 0.44 / 1px) * 1px : clamp(self.width * 0.35, 380px, 460px);
     property <length> gap: Held.sideways ? 12px : 20px;
-    property <length> strip: Held.sideways ? 0px : StripShape.tall + 12px;
+    property <length> strip: Held.sideways ? 0px : 114px + 12px;
     property <bool> moving: Drag.on && Drag.list == Control.slot;
     property <bool> filling: Drag.on && Drag.list == Control.lib-rows;
     FolderPane {
@@ -1138,6 +1151,7 @@ export component FolderTab inherits Rectangle {
         x: root.left + root.gap;
         y: 0;
         width: parent.width - self.x;
+        height: 114px;
     }
 
     if !Skin.upright: library := FolderLibrary {
