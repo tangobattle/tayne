@@ -732,16 +732,18 @@ component ProgramRowView inherits Rectangle {
 
 // A program's shape in the strip: its cells' box, each cell of it the program's color (a plus part's crossed) or the
 // board's empty cell, in the middle of a box five cells a side, the most any program's shape takes.
-component ShapeView inherits Rectangle {
+export component ShapeView inherits Rectangle {
     in property <[bool]> cells;
     in property <int> columns;
     in property <color> tone;
     in property <bool> plus;
-    property <length> cell: 10px;
-    property <length> pitch: 12px;
+    // How large each cell is, and the gap between two.
+    in property <length> cell: 10px;
+    in property <length> gap: 2px;
+    property <length> pitch: root.cell + root.gap;
     property <int> rows: root.columns > 0 ? ceil(root.cells.length / root.columns) : 0;
-    property <length> left: (self.width - (root.columns * root.pitch - 2px)) / 2;
-    property <length> top: (self.height - (root.rows * root.pitch - 2px)) / 2;
+    property <length> left: (self.width - (root.columns * root.pitch - root.gap)) / 2;
+    property <length> top: (self.height - (root.rows * root.pitch - root.gap)) / 2;
     // (Whether the shape has a cell at column `x`, row `y`.)
     pure function has(x: int, y: int) -> bool {
         x >= 0 && x < root.columns && y >= 0 && y < root.rows && root.cells[y * root.columns + x]
@@ -790,7 +792,7 @@ component ShapeView inherits Rectangle {
 
 // Where the pointer is in the window, as one number for `Nav.choose` (x * 65536 + y, in logical pixels): the Rust
 // half finds the board's cell under it (`navicust::Pointer` and `navicust::cell_under`).
-global Pointer {
+export global Pointer {
     public pure function at(origin: Point, x: length, y: length) -> int {
         return max(0, round((origin.x + x) / 1px)) * 65536 + max(0, round((origin.y + y) / 1px));
     }
@@ -1030,7 +1032,7 @@ component ProgramsPane inherits Rectangle {
 
 // A quarter turn's mark, drawn (no font has to have it): three quarters of a circle and the arrow's head, clockwise
 // or back.
-component TurnMark inherits Rectangle {
+export component TurnMark inherits Rectangle {
     in property <bool> clockwise;
     width: 18px;
     height: 17px;
@@ -1073,6 +1075,138 @@ component TurnMark inherits Rectangle {
     }
 }
 
+// The build's board to edit, in the middle of the room it is given: its cells, the cells a piece was just put down on, the
+// piece in hand over the cell the cursor holds it by, and the mouse over all of it.
+export component LiveBoard inherits Rectangle {
+    in property <length> cell;
+    in property <length> gap: 3px;
+    property <length> pitch: root.cell + root.gap;
+    property <length> grid-x: (self.width - (NavicustView.columns * root.pitch - root.gap)) / 2;
+    property <length> grid-y: (self.height - (NavicustView.columns * root.pitch - root.gap)) / 2;
+    Board {
+        x: root.grid-x;
+        y: root.grid-y;
+        cells: NavicustView.cells;
+        columns: NavicustView.columns;
+        command: NavicustView.command;
+        ring: NavicustView.ring;
+        board-x: NavicustView.board-x;
+        board-y: NavicustView.board-y;
+        board-columns: NavicustView.board-columns;
+        board-rows: NavicustView.board-rows;
+        cell: root.cell;
+        gap: root.gap;
+    }
+
+    // The cells a piece was just put down on.
+    for c[i] in NavicustView.dropped: DropFlash {
+        x: root.grid-x + c.x * root.pitch;
+        y: root.grid-y + c.y * root.pitch;
+        width: root.cell;
+        height: root.cell;
+        delay: i * Skin.stagger;
+
+        Rectangle { }  // (Copied in.)
+    }
+
+    // The piece in hand, lifted, over the cell the cursor holds it by: it glides from cell to cell, turns about
+    // that cell, and shakes where it can't be put down. (Its cells are from the cell held.)
+    Rectangle {
+        x: root.grid-x + NavicustView.grab-x * root.pitch;
+        y: root.grid-y + NavicustView.grab-y * root.pitch;
+        width: root.cell;
+        height: root.cell;
+        visible: NavicustView.holding;
+        // (It glides as it is moved, and is where it is taken up at once.)
+        animate x, y {
+            duration: NavicustView.glide ? Skin.quick : 0ms;
+            easing: ease-out;
+        }
+        lift := Tween {
+            seq: NavicustView.lifted;
+            duration: Skin.brisk;
+        }
+
+        turn := Tween {
+            seq: NavicustView.turned;
+            duration: Skin.brisk;
+        }
+
+        shake := Shake {
+            seq: NavicustView.refused-seq;
+        }
+
+        // (With the pointer over the list, where a click puts it away, it fades back.)
+        Rectangle {
+            x: shake.dx;
+            opacity: NavicustView.over-list ? 0.45 : 1;
+            animate opacity {
+                duration: Skin.quick;
+                easing: ease-out;
+            }
+            transform-origin: { x: root.cell / 2, y: root.cell / 2 };
+            transform-scale: 1 + 0.06 * lift.t;
+            transform-rotation: (1 - turn.t) * -90deg * NavicustView.turn-way;
+            HeldShadow {
+                cells: NavicustView.held;
+                cell: root.cell;
+                pitch: root.pitch;
+            }
+
+            for c in NavicustView.held: HeldCellView {
+                x: c.x * root.pitch;
+                y: c.y * root.pitch;
+                width: root.cell;
+                height: root.cell;
+                at: c;
+                tone: NavicustView.held-tone;
+                plus: NavicustView.held-plus;
+                fits: NavicustView.held-fits;
+
+                Rectangle { }  // (Copied in.)
+            }
+
+            for c in NavicustView.held: HeldGapView {
+                x: c.x * root.pitch;
+                y: c.y * root.pitch;
+                width: root.cell;
+                height: root.cell;
+                at: c;
+                tone: NavicustView.held-tone;
+                fits: NavicustView.held-fits;
+                gap: root.gap;
+            }
+        }
+    }
+
+    // The mouse over the board, by clicks: a click (as the button goes down) picks a placed piece up, or puts the
+    // piece in hand down; the piece in hand follows the pointer with no button held, and the wheel turns it.
+    // Each is told to the Rust half with where the pointer is (`Pointer`), which finds the cell.
+    TouchArea {
+        mouse-cursor: NavicustView.holding ? MouseCursor.grabbing : MouseCursor.default;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.move && !self.pressed && NavicustView.holding {
+                // (With no button held, the piece in hand follows the pointer.)
+                Nav.choose(Control.drag, 7, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
+            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                Nav.choose(Control.drag, 1, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
+            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                Nav.choose(Control.drag, 3, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
+            } else if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                // (A right click puts the piece in hand away, else takes off the piece under it.)
+                Nav.choose(Control.drag, 8, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
+            }
+        }
+        scroll-event(e) => {
+            if NavicustView.holding {
+                Nav.choose(Control.drag, 4, round(e.delta-y / 1px));
+                return accept;
+            }
+            return reject;
+        }
+    }
+}
+
 export component NavicustTab inherits Rectangle {
     // The board's frame: its cells, the room for the command line's arrows at its sides, and its height.
     property <length> gap: 3px;
@@ -1097,8 +1231,6 @@ export component NavicustTab inherits Rectangle {
     property <length> beside-list: floor((root.height - root.board-top - 12px - root.key-height - 2 * root.pad-y - (NavicustView.columns - 1) * root.gap) / NavicustView.columns / 1px) * 1px;
     property <length> pitch: root.cell + root.gap;
     property <length> grid-width: NavicustView.columns * root.pitch - root.gap;
-    property <length> grid-x: (root.board-width - root.grid-width) / 2;
-    property <length> grid-y: root.pad-y;
     property <length> board-height: NavicustView.board ? root.grid-width + 2 * root.pad-y : 0px;
     // (What is beside the board is under the strip, as the folder's library is; a phone has no strip.)
     property <length> top: -4px;
@@ -1327,133 +1459,13 @@ export component NavicustTab inherits Rectangle {
         room: NavicustView.bar-room;
     }
 
-    if NavicustView.board: Rectangle {
+    if NavicustView.board: LiveBoard {
         x: 0;
         y: root.board-top;
         width: root.board-width;
         height: root.board-height;
-        Board {
-            x: root.grid-x;
-            y: root.grid-y;
-            cells: NavicustView.cells;
-            columns: NavicustView.columns;
-            command: NavicustView.command;
-            ring: NavicustView.ring;
-            board-x: NavicustView.board-x;
-            board-y: NavicustView.board-y;
-            board-columns: NavicustView.board-columns;
-            board-rows: NavicustView.board-rows;
-            cell: root.cell;
-            gap: root.gap;
-        }
-
-        // The cells a piece was just put down on.
-        for c[i] in NavicustView.dropped: DropFlash {
-            x: root.grid-x + c.x * root.pitch;
-            y: root.grid-y + c.y * root.pitch;
-            width: root.cell;
-            height: root.cell;
-            delay: i * Skin.stagger;
-
-            Rectangle { }  // (Copied in.)
-        }
-
-        // The piece in hand, lifted, over the cell the cursor holds it by: it glides from cell to cell, turns about
-        // that cell, and shakes where it can't be put down. (Its cells are from the cell held.)
-        Rectangle {
-            x: root.grid-x + NavicustView.grab-x * root.pitch;
-            y: root.grid-y + NavicustView.grab-y * root.pitch;
-            width: root.cell;
-            height: root.cell;
-            visible: NavicustView.holding;
-            // (It glides as it is moved, and is where it is taken up at once.)
-            animate x, y {
-                duration: NavicustView.glide ? Skin.quick : 0ms;
-                easing: ease-out;
-            }
-            lift := Tween {
-                seq: NavicustView.lifted;
-                duration: Skin.brisk;
-            }
-
-            turn := Tween {
-                seq: NavicustView.turned;
-                duration: Skin.brisk;
-            }
-
-            shake := Shake {
-                seq: NavicustView.refused-seq;
-            }
-
-            // (With the pointer over the list, where a click puts it away, it fades back.)
-            Rectangle {
-                x: shake.dx;
-                opacity: NavicustView.over-list ? 0.45 : 1;
-                animate opacity {
-                    duration: Skin.quick;
-                    easing: ease-out;
-                }
-                transform-origin: { x: root.cell / 2, y: root.cell / 2 };
-                transform-scale: 1 + 0.06 * lift.t;
-                transform-rotation: (1 - turn.t) * -90deg * NavicustView.turn-way;
-                HeldShadow {
-                    cells: NavicustView.held;
-                    cell: root.cell;
-                    pitch: root.pitch;
-                }
-
-                for c in NavicustView.held: HeldCellView {
-                    x: c.x * root.pitch;
-                    y: c.y * root.pitch;
-                    width: root.cell;
-                    height: root.cell;
-                    at: c;
-                    tone: NavicustView.held-tone;
-                    plus: NavicustView.held-plus;
-                    fits: NavicustView.held-fits;
-
-                    Rectangle { }  // (Copied in.)
-                }
-
-                for c in NavicustView.held: HeldGapView {
-                    x: c.x * root.pitch;
-                    y: c.y * root.pitch;
-                    width: root.cell;
-                    height: root.cell;
-                    at: c;
-                    tone: NavicustView.held-tone;
-                    fits: NavicustView.held-fits;
-                    gap: root.gap;
-                }
-            }
-        }
-
-        // The mouse over the board, by clicks: a click (as the button goes down) picks a placed piece up, or puts the
-        // piece in hand down; the piece in hand follows the pointer with no button held, and the wheel turns it.
-        // Each is told to the Rust half with where the pointer is (`Pointer`), which finds the cell.
-        TouchArea {
-            mouse-cursor: NavicustView.holding ? MouseCursor.grabbing : MouseCursor.default;
-            pointer-event(e) => {
-                if e.kind == PointerEventKind.move && !self.pressed && NavicustView.holding {
-                    // (With no button held, the piece in hand follows the pointer.)
-                    Nav.choose(Control.drag, 7, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
-                } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
-                    Nav.choose(Control.drag, 1, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
-                } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
-                    Nav.choose(Control.drag, 3, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
-                } else if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
-                    // (A right click puts the piece in hand away, else takes off the piece under it.)
-                    Nav.choose(Control.drag, 8, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
-                }
-            }
-            scroll-event(e) => {
-                if NavicustView.holding {
-                    Nav.choose(Control.drag, 4, round(e.delta-y / 1px));
-                    return accept;
-                }
-                return reject;
-            }
-        }
+        cell: root.cell;
+        gap: root.gap;
     }
 
     // ---- The key under the board. (Sideways, in the column beside it.)
