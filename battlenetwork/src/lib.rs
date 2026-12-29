@@ -6,4 +6,5 @@
 
 #![forbid(unsafe_code)]
 
+pub mod folder;
 pub mod navicust;

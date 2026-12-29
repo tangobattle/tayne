@@ -1,17 +1,15 @@
-// The NaviCust's page of a build's editor. At the left the board, framed, with its key under it: the game's board alone
-// where it has no out-of-bounds cells (a 5x5), and BN6's 7x7 with its board outlined, the ring of out-of-bounds cells
-// around it hatched and no cells at the corners. The command line is marked three ways: a line over and under its row
-// that runs over what is placed there, an arrow at each end outside the board, and a tint in its empty cells. A plus
-// part's cell is its color crossed edge to edge. Beside it PROGRAMS, the open list to pick from: each program once, in
-// the color chosen for it, with its colors to choose from where it has more than one, and whether that color's part is
-// placed, in hand or out of bounds. At the right what the NaviCust does and the bugs it brings, where the app says
-// (`NavicustView.has-effects`).
+// The NaviCust's page of a build's editor. At the left, framed, the board to edit: the game's board alone where it has no
+// out-of-bounds cells (a 5x5), and BN6's 7x7 with its board outlined, the ring of out-of-bounds cells around it hatched
+// and no cells at the corners. The command line is marked three ways: a line over and under its row that runs over what is
+// placed there, an arrow at each end outside the board, and a tint in its empty cells. A plus part's cell is its color
+// crossed edge to edge. Under it the program under the cursor, or why a piece wasn't put down, then what the NaviCust does
+// and its bugs, where the app says (`NavicustView.has-effects`). At the right every program, a card each: its shape, its
+// compressed one, what it does, its colors to choose from and how many copies are on the board.
 //
 // The piece in hand is drawn over the board where the cursor holds it: lifted (a little larger, with a shadow), and it
-// turns a quarter at a time and drops with a pulse along its cells. On a phone the board has the page's width, and under
-// it PROGRAMS opens the list as a sheet from the bottom (`NavicustOverlay`); with a piece in hand it is PUT AWAY, and the
-// buttons that turn the piece and compress it come before it in its row. Held sideways the board is as large as the
-// page's height takes, with a column beside it in the frame, and the programs beside the frame.
+// turns a quarter at a time and drops with a pulse along its cells. On a phone the board has the page, and the programs
+// open as a sheet (`NavicustOverlay`); held sideways what the NaviCust does is beside the board, or the buttons for the
+// piece in hand.
 //
 // The app fills `NavicustView`, and supplies the page's colors, layout and words (`@app/battlenetwork.slint`) and the
 // controls it names (`@app/control.slint`).
@@ -19,19 +17,20 @@
 // (A use marked "Copied in" has a child that draws nothing: with one, Slint puts the component into its use, which for a
 // small component makes less code than one shared by its uses.)
 
-import { Colors, Layout, Words } from "@app/battlenetwork.slint";
+import { Colors, Words } from "@app/battlenetwork.slint";
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
 import { Audit } from "@tayne/audit.slint";
-import { Button, WordButton } from "@tayne/controls.slint";
+import { Button, ButtonKind, Select, WordButton } from "@tayne/controls.slint";
 import { RemoveTarget } from "@tayne/dragged.slint";
 import { Field } from "@tayne/field.slint";
 import { Shake, Tween } from "@tayne/motion.slint";
 import { Focusable, Nav } from "@tayne/nav.slint";
 import { PanelBack } from "@tayne/panels.slint";
-import { ListView } from "@tayne/scroll.slint";
-import { ArrowLeft, ArrowRight } from "@tayne/shapes.slint";
-import { Label, Message, ProblemNote, Refusal } from "@tayne/text.slint";
+import { GridView } from "@tayne/scroll.slint";
+import { ArrowLeft, ArrowRight, Cut } from "@tayne/shapes.slint";
+import { Label } from "@tayne/text.slint";
+import { Direction, HeldMark, Name, Number } from "cards.slint";
 import { Held } from "parts.slint";
 
 // What the board has at a cell: nothing (BN6's corners), a cell of the board, or one of its out-of-bounds ring.
@@ -116,42 +115,31 @@ export struct ProgramRow {
     colors: [ProgramColor],
     color: int,
     flagged: bool,
+    // What it does, and its shapes: its cells' box row by row, `columns` a row; and the compressed one's, its columns 0
+    // where it has none.
+    description: string,
+    shape: [bool],
+    columns: int,
+    compressed: [bool],
+    compressed-columns: int,
 }
 
-// A line of the effects or the bugs: a title, an effect, a bug with its level or amount (`extent`), a list with
-// nothing in it, or how many more there are than room. `fresh`: a bug that wasn't there before the last change (it
-// pulses purple once).
-export enum EffectKind {
-    effects,
-    effect,
-    bugs,
-    bug,
-    nothing,
-    more,
-}
-
+// A line of the effects or the bugs: its words, and a bug's level or amount (`extent`). `fresh`: a bug that wasn't there
+// before the last change (it pulses once).
 export struct EffectLine {
-    kind: EffectKind,
     text: string,
     extent: string,
     fresh: bool,
 }
 
-// The program under the cursor (or the pointer), for the strip: its name in its color (a plus part's crossed), the
-// game's description of it, its shape (its cells' box row by row, `columns` a row) and, where it compresses into
-// another, its compressed shape (else none), and the colors it comes in (`color`: the row's among them).
+// The program under the cursor (or the pointer): its name in its color (a plus part's crossed), and the game's description
+// of it.
 export struct ProgramDetail {
     there: bool,
     name: string,
     tone: color,
     plus: bool,
     description: string,
-    shape: [bool],
-    columns: int,
-    compressed: [bool],
-    compressed-columns: int,
-    colors: [color],
-    color: int,
 }
 
 // What the page shows: the app sets these.
@@ -211,9 +199,10 @@ export global NavicustView {
     in property <int> dropped-seq;
     in property <int> refused-seq;
     in property <string> notice;
-    // The list: each program once, in its color chosen; the most colors a program of it comes in.
+    // The list: each program once, in its color chosen; and its sort, by its place in the app's (`Words.program-sorts`).
     in property <[ProgramRow]> programs;
-    in property <int> most-colors;
+    in property <int> sort;
+    in property <bool> descending;
     // The search over the list: the programs whose names hold it.
     in property <string> search;
     // The cursor is in the list: its title is lit, the board's isn't.
@@ -230,9 +219,6 @@ export global NavicustView {
     in property <bool> has-effects: true;
     in property <[EffectLine]> effects;
     in property <[EffectLine]> bugs;
-    // The same on a line each, for a phone: their items, which the line lists (`Words.join`).
-    in property <[string]> effect-items;
-    in property <[string]> bug-items;
 }
 
 // Hatching: the out-of-bounds ring's (`tone` its stripes, `edge` its dashed line), or over a piece's color where it
@@ -616,126 +602,6 @@ component DropFlash inherits Rectangle {
     }
 }
 
-// A program of the list: its color chosen (a plus part's crossed), its name, where that color's part is (placed, how
-// many copies where more than one; or, dimmed, that the ruleset doesn't allow it, in the error red), and at the row's
-// right edge the colors to choose from where it has more than one (the one chosen outlined). The state's column ends where the list's most colors start, so the states line
-// up whatever each row's colors.
-component ProgramRowView inherits Rectangle {
-    in property <ProgramRow> program;
-    in property <int> nav-index;
-    in property <bool> big;
-    // The most colors a row of the list has (the colors' column is as wide as that many boxes).
-    in property <int> most-colors;
-    property <bool> choice: root.program.colors.length > 1;
-    // (A list too narrow for a name and its state side by side, held sideways at a large UI scale: the state under the
-    // name.)
-    property <bool> stacked: root.width < 200px;
-    // (Each color a box 14 wide, 4 apart, at the row's right edge.)
-    property <length> pitch: 18px;
-    property <length> colors-width: root.choice ? root.program.colors.length * root.pitch - 4px : 0px;
-    property <length> colors-x: root.width - 8px - root.colors-width;
-    property <length> state-right: root.width - 8px - (root.most-colors > 1 ? root.most-colors * root.pitch - 4px + 8px : 0px);
-    changed nav-index => {
-        if touch.has-hover {
-            Nav.hover(Control.programs, root.nav-index, true);
-        }
-    }
-    Rectangle {
-        background: touch.has-hover ? @linear-gradient(90deg, Skin.tint-hover 0%, Skin.clear 85%) : transparent;
-    }
-
-    Rectangle {
-        x: 8px;
-        y: (parent.height - 14px) / 2;
-        width: 14px;
-        height: 14px;
-        background: root.program.tone;
-        opacity: root.program.state == ProgramState.not-allowed ? 0.5 : 1;
-        Cross {
-            visible: root.program.plus;
-            bar: 1.5px;
-
-            Rectangle { }  // (Copied in.)
-        }
-    }
-
-    Text {
-        x: 32px;
-        y: root.stacked && state.text != "" ? 3px : 0px;
-        height: root.stacked && state.text != "" ? 18px : parent.height;
-        // (Up to its state's words, where it has any, else its colors: a name is cut only where they meet.)
-        width: max(0px, (state.text != "" && !root.stacked ? root.state-right - min(110px, state.preferred-width) - 8px : root.choice ? root.colors-x - 8px : root.width - 8px) - 32px);
-        text: root.program.name;
-        color: root.program.flagged ? Skin.bad : root.program.state == ProgramState.not-allowed ? Skin.dim : Skin.text;
-        font-family: Skin.body;
-        font-size: root.big ? 14px : 12px;
-        font-weight: 600;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-
-    for c[i] in root.program.colors: Rectangle {
-        x: root.colors-x + i * root.pitch;
-        y: (parent.height - 14px) / 2;
-        width: 14px;
-        height: 14px;
-        visible: root.choice;
-        border-width: i == root.program.color ? 1px : 0px;
-        border-color: Skin.text;
-        Rectangle {
-            x: 3px;
-            y: 3px;
-            width: 8px;
-            height: 8px;
-            background: c.tone;
-        }
-    }
-
-    state := Text {
-        x: root.stacked ? 32px : root.state-right - self.width;
-        y: root.stacked ? 20px : 0px;
-        width: root.stacked ? max(0px, (root.choice ? root.colors-x - 8px : root.width - 8px) - 32px) : 110px;
-        height: root.stacked ? 16px : parent.height;
-        text: root.program.state == ProgramState.placed ? (root.program.copies > 1 ? Words.placed-copies(root.program.copies) : Words.placed) : root.program.state == ProgramState.held ? Words.in-hand : root.program.state == ProgramState.out ? Words.out-of-bounds : root.program.state == ProgramState.not-allowed ? Words.not-allowed : "";
-        color: root.program.state == ProgramState.held ? Skin.cursor : root.program.state == ProgramState.not-allowed ? Skin.bad : Skin.muted;
-        font-family: Skin.body;
-        font-size: 12px;
-        horizontal-alignment: root.stacked ? TextHorizontalAlignment.left : TextHorizontalAlignment.right;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-
-    // (A click, as the button goes down: it takes a new copy of the program, or puts the piece in hand away. The
-    // pointer's moves with a piece in hand and its release are told too, where it is (`Pointer`): over the list, the
-    // list shows that a click puts the piece away. The pointer over it shows its program in the strip, as the cursor
-    // on it does: `Nav.hover`, a row that scrolls under the pointer another.)
-    touch := TouchArea {
-        changed has-hover => {
-            Nav.hover(Control.programs, root.nav-index, self.has-hover);
-        }
-        pointer-event(e) => {
-            if e.kind == PointerEventKind.move && !self.pressed && NavicustView.holding {
-                Nav.choose(Control.drag, 7, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
-            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.down && !NavicustView.holding && root.choice && self.mouse-x >= root.colors-x - 2px && self.mouse-x < root.colors-x + root.colors-width + 2px {
-                // (A click or a tap on one of its colors chooses it.)
-                Nav.point(Control.programs, root.nav-index);
-                Nav.choose(Control.color, root.nav-index, max(0, min(root.program.colors.length - 1, floor((self.mouse-x - root.colors-x + 2px) / root.pitch))));
-            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
-                Nav.point(Control.programs, root.nav-index);
-                Nav.choose(Control.drag, 0, root.nav-index);
-            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
-                Nav.choose(Control.drag, 3, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
-            } else if e.button == PointerEventButton.right && e.kind == PointerEventKind.down && NavicustView.holding {
-                Nav.choose(Control.drag, 8, 0);
-            } else if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
-                // (With nothing in hand, a right click takes the program's last copy off, as Del does.)
-                Nav.point(Control.programs, root.nav-index);
-                Nav.choose(Control.remove, root.nav-index, 0);
-            }
-        }
-    }
-}
-
 // A program's shape in the strip: its cells' box, each cell of it the program's color (a plus part's crossed) or the
 // board's empty cell, in the middle of a box five cells a side, the most any program's shape takes.
 export component ShapeView inherits Rectangle {
@@ -801,57 +667,6 @@ export component ShapeView inherits Rectangle {
 export global Pointer {
     public pure function at(origin: Point, x: length, y: length) -> int {
         return max(0, round((origin.x + x) / 1px)) * 65536 + max(0, round((origin.y + y) / 1px));
-    }
-}
-
-// A line of the effects or the bugs (NaviCust's, and the Patch cards').
-export component EffectRow inherits Rectangle {
-    in property <EffectLine> line;
-    property <bool> title: root.line.kind == EffectKind.effects || root.line.kind == EffectKind.bugs;
-    property <bool> bug: root.line.kind == EffectKind.bug;
-    property <bool> quiet: root.line.kind == EffectKind.nothing || root.line.kind == EffectKind.more;
-    height: 20px;
-    pulse := Tween {
-        duration: Skin.settle;
-    }
-
-    // (A bug that has just appeared pulses purple once.)
-    Rectangle {
-        x: -6px;
-        width: parent.width + 12px;
-        background: Colors.bug;
-        opacity: root.line.fresh ? (1 - pulse.t) * 0.35 : 0;
-    }
-
-    Label {
-        x: 0;
-        y: 4px;
-        width: parent.width;
-        height: 14px;
-        text: !root.title ? "" : (root.line.kind == EffectKind.effects ? Skin.upper(Words.effects) : Skin.upper(Words.bugs));
-    }
-
-    Text {
-        x: 0;
-        width: parent.width - (root.line.extent == "" ? 0px : extent.width + 8px);
-        text: root.title ? "" : (root.line.kind == EffectKind.nothing ? Words.none : root.line.text);
-        color: root.bug ? Colors.bug : root.quiet ? Skin.dim : Skin.text;
-        font-family: Skin.body;
-        font-size: 13px;
-        font-weight: root.quiet ? 400 : 600;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-
-    extent := Text {
-        x: parent.width - self.width;
-        width: self.preferred-width;
-        text: root.line.extent;
-        color: Colors.bug;
-        font-family: Skin.mono;
-        font-size: 12px;
-        font-weight: 700;
-        vertical-alignment: center;
     }
 }
 
@@ -960,79 +775,6 @@ export component BoardKey inherits Rectangle {
         visible: root.ring;
         text: Words.out-of-bounds;
         swatch: 3;
-    }
-}
-
-// The programs: their title (lit while the cursor is in them), what the game's rules have against the NaviCust after it
-// (`note`: a phone's sheet's), the search, and the list, open to pick from; with a piece in hand and the pointer over
-// them, the remove look (a click there puts it away). Beside the board on a desktop, a phone's sheet's
-// (`NavicustOverlay`): one component, compiled once.
-component ProgramsPane inherits Rectangle {
-    in property <length> title-width;
-    in property <bool> note;
-    in property <bool> lit;
-    programs-title := Label {
-        x: 0;
-        y: 0;
-        width: root.title-width;
-        height: 20px;
-        text: Skin.upper(Words.programs);
-        color: root.lit ? Skin.cursor : Skin.muted;
-    }
-
-    ProblemNote {
-        x: min(programs-title.width, programs-title.preferred-width) + 16px;
-        y: (20px - self.height) / 2;
-        width: max(0px, root.width - 8px - self.x);
-        visible: root.note;
-        text: NavicustView.problems;
-    }
-
-    // The search: the list holds the programs whose names hold it.
-    Field {
-        x: 0;
-        y: 28px;
-        width: root.width;
-        nav: Control.programs-search;
-        text: NavicustView.search;
-        placeholder: Words.search-programs;
-    }
-
-    list := ListView {
-        x: 0;
-        y: 80px;
-        width: root.width;
-        height: max(0px, root.height - self.y);
-        nav: Control.programs;
-        // (A mouse's drag of a row takes its program to the board; the wheel scrolls the list.)
-        mouse-pan: false;
-        count: NavicustView.programs.length;
-        row-height: Layout.list-row;
-        chosen: self.focused-row;
-        for slot in list.shown: ProgramRowView {
-            property <int> at: list.first + slot;
-            y: self.at * list.pitch;
-            width: list.row-width;
-            height: list.row-height;
-            program: NavicustView.programs[self.at];
-            nav-index: self.at;
-            big: Skin.handheld;
-            most-colors: NavicustView.most-colors;
-
-            Rectangle { }  // (Copied in.)
-        }
-    }
-
-    // (With a piece in hand and the pointer over the list, a click there puts it away into the list.)
-    RemoveTarget {
-        x: -8px;
-        y: -8px;
-        width: root.width + 16px;
-        height: root.height + 8px;
-        shown: NavicustView.over-list;
-        text: Skin.upper(Words.click-to-put-away);
-
-        Rectangle { }  // (Copied in.)
     }
 }
 
@@ -1213,81 +955,610 @@ export component LiveBoard inherits Rectangle {
     }
 }
 
-export component NavicustTab inherits Rectangle {
-    // The board's frame: its cells, the room for the command line's arrows at its sides, and its height.
-    property <length> gap: 3px;
-    property <length> pad-x: Skin.handheld ? 26px : 34px;
-    property <length> pad-y: Skin.handheld ? 12px : 16px;
-    property <length> board-width: Skin.upright ? self.width : Held.sideways ? root.beside-width : (NavicustView.columns == 7 ? 436px : 400px);
-    property <length> cell: Skin.upright ? max(16px, min(root.across, root.down)) : Held.sideways ? root.beside-cell : max(16px, min(NavicustView.columns == 7 ? 50px : 64px, root.beside-list));
-    // (Sideways: as large as the tab's height takes under the head, and the board's frame as wide as that, the column
-    // beside the board in it.)
-    property <length> beside-cell: max(16px, floor((root.height - root.head-height - 2 * root.pad-y - (NavicustView.columns - 1) * root.gap) / NavicustView.columns / 1px) * 1px);
-    property <length> beside-width: NavicustView.columns * (root.beside-cell + root.gap) - root.gap + 2 * root.pad-x;
-    property <length> column-width: Held.sideways && NavicustView.board ? 132px : 0px;
-    property <length> frame-width: root.board-width + root.column-width;
-    // (A phone's: as large as the tab's width takes, or where the tab is too short for that (an iPhone SE's), as large as
-    // leaves the room under the board for the key, the notice's line, the effects' and the bugs' and PROGRAMS.)
-    property <length> across: floor((root.board-width - 2 * root.pad-x - (NavicustView.columns - 1) * root.gap) / NavicustView.columns / 1px) * 1px;
-    property <length> under-board: 12px + root.key-height + 34px + root.facts-height + 40px;
-    // (What the effects' and the bugs' lines take of it, where they are said.)
-    property <length> facts-height: NavicustView.has-effects ? 50px : 0px;
-    property <length> down: floor((root.height - root.head-height - root.under-board - 2 * root.pad-y - (NavicustView.columns - 1) * root.gap) / NavicustView.columns / 1px) * 1px;
-    // (Beside the list: less than its whole size where the page is too short for that and the key under it.)
-    property <length> beside-list: floor((root.height - root.board-top - 12px - root.key-height - 2 * root.pad-y - (NavicustView.columns - 1) * root.gap) / NavicustView.columns / 1px) * 1px;
-    property <length> pitch: root.cell + root.gap;
-    property <length> grid-width: NavicustView.columns * root.pitch - root.gap;
-    property <length> board-height: NavicustView.board ? root.grid-width + 2 * root.pad-y : 0px;
-    // (What is beside the board is under the strip, as the folder's library is; a phone has no strip.)
-    property <length> top: -4px;
-    property <length> body-y: Skin.handheld ? 0px : root.top + 104px + 12px;
-    // The strip is over what is beside the board alone, and the board has the page's whole height.
-    property <length> strip-x: root.list-x;
-    property <length> board-y: Skin.handheld ? root.body-y : root.top;
-    // The board's pane's header, as the folder's and the cards' panes have: NAVICUST, and CLEAR at its right end.
-    property <length> head-height: NavicustView.board ? (Skin.handheld ? 36px : 44px) : 0px;
-    property <length> board-top: root.board-y + root.head-height;
-    property <length> key-y: root.board-top + root.board-height + 12px;
-    property <length> key-height: key.lines == 2 ? 36px : 14px;
-    // The list, and the effects and bugs beside it (on a phone, a line each under the board). The board's column
-    // is BN6's board's width in every game, so the columns are where they are whatever the game.
-    property <length> list-x: Skin.upright ? 0px : Held.sideways ? (NavicustView.board ? root.frame-width + 12px : 0px) : root.frame-width + 24px;
-    property <length> list-width: Skin.upright ? self.width : Held.sideways || !NavicustView.has-effects ? self.width - root.list-x : 320px;
-    property <length> lines-y: root.key-y + root.key-height + 10px + 16px + 8px;
-    // (On a phone the list is a sheet: PROGRAMS, 12 under the lines, opens it.)
-    property <length> list-y: Skin.upright ? root.lines-y + root.facts-height : root.body-y;
-    property <length> side-x: root.list-x + root.list-width + 24px;
-    property <length> side-width: self.width - root.side-x;
-    property <length> effects-height: (self.height - root.body-y - 12px) * 0.5;
-    // (Sideways, the column beside the board: the key a line each, then the effects and the bugs, each its title over
-    // its words, wrapped; the notice's line at its foot.)
-    property <length> column-x: root.board-width + 4px;
-    property <int> key-count: NavicustView.ring ? 4 : 3;
-    property <length> facts-y: root.board-top + 12px + root.key-count * 20px + 6px;
-    property <length> notice-y: root.board-top + root.board-height - 12px - 16px;
-    property <length> fact-pitch: max(36px, (root.notice-y - 6px - root.facts-y) / 2);
-    // ---- The strip: the program under the cursor (or the pointer): where it compresses into another shape, its
-    // compressed shape then its whole one, each over its word (else its one shape); its name in its color, the game's
-    // description of it, and the colors it comes in, the row's outlined.
-    property <length> shape-width: 96px;
-    property <bool> two-shapes: NavicustView.detail.compressed-columns > 0;
-    property <length> words-x: root.strip-x + 16px + 2 * root.shape-width + 8px + 16px;
-    // (Its description takes two lines.)
-    property <length> name-y: root.top + 10px;
-    // The color bar is after the title, on its line.
-    property <length> bar-x: board-title.x + board-title.preferred-width + 16px;
-    // (The screenshot pass is told if the bar runs into CLEAR.)
-    property <bool> bar-over: Skin.audit && NavicustView.board && NavicustView.color-bar.length > 0 && root.bar-x + color-bar.width > clear.x + clear.pad - 12px;
+// ---- The page: what the NaviCust does ------------------------------------------------------------------------------
 
-    changed bar-over => {
-        if root.bar-over {
-            Audit.clipped("the NaviCust's color bar");
+// The effects, or the bugs: a line each under their title, as many as there is room for, the last of them how many more there
+// are. A bug that wasn't there before the last change pulses.
+export component Facts inherits Rectangle {
+    in property <bool> bugs;
+    in property <[EffectLine]> lines;
+    property <length> pitch: 18px;
+    property <int> room: max(1, floor((self.height - 18px) / root.pitch));
+    property <int> shown: root.lines.length <= root.room ? root.lines.length : root.room - 1;
+    Label {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 14px;
+        text: Skin.upper(root.bugs ? Words.bugs : Words.effects);
+    }
+
+    for line[i] in root.lines: Rectangle {
+        x: 0;
+        y: 18px + i * root.pitch;
+        height: root.pitch;
+        visible: i < root.shown;
+        pulse := Tween {
+            duration: Skin.settle;
+        }
+
+        Rectangle {
+            x: -4px;
+            width: parent.width + 8px;
+            background: Colors.dark;
+            opacity: line.fresh ? (1 - pulse.t) * 0.35 : 0;
+        }
+
+        Name {
+            x: 0;
+            width: parent.width - (line.extent == "" ? 0px : extent.width + 6px);
+            text: line.text;
+            size: 13px;
+            color: root.bugs ? Colors.dark : Skin.text;
+        }
+
+        extent := Number {
+            x: parent.width - self.width;
+            width: self.preferred-width;
+            text: line.extent;
+            color: Colors.dark;
+            font-size: 12px;
         }
     }
 
-    // (Under everything: with a piece in hand, a click where nothing else takes it, off the board and the list's
-    // rows, puts it back where it was (under the rows, away into the list), and a right click puts it away; the
-    // pointer's moves are told, where it is, as the board's and the rows' are.)
+    Text {
+        x: 0;
+        y: 18px + root.shown * root.pitch;
+        width: parent.width;
+        height: root.pitch;
+        text: root.lines.length == 0 ? Words.none : root.shown < root.lines.length ? Words.more(root.lines.length - root.shown) : "";
+        color: Skin.dim;
+        font-family: Skin.display;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+}
+
+// ---- The programs --------------------------------------------------------------------------------------------------
+
+// A program's card. A click, as the button goes down, takes a new copy of it in hand, or puts the piece in hand away; a
+// right click takes its last copy off the board; a click on one of its colors chooses it alone.
+component ProgramCardView inherits Rectangle {
+    in property <int> index;
+    in property <ProgramRow> program;
+    property <bool> held-back: root.program.state == ProgramState.not-allowed;
+    property <bool> two: root.program.compressed-columns > 0;
+    property <string> state: root.program.state == ProgramState.held ? Words.in-hand : root.program.state == ProgramState.out ? Words.out-of-bounds : root.held-back ? Words.not-allowed : "";
+    property <length> words-x: 102px;
+    changed index => {
+        if touch.has-hover {
+            Nav.hover(Control.programs, root.index, true);
+        }
+    }
+    Cut {
+        cut: 9px;
+        background: Skin.shade;
+        line: root.program.state == ProgramState.held ? Skin.cursor : Skin.line;
+    }
+
+    Rectangle {
+        opacity: root.held-back ? 0.45 : 1;
+        Rectangle {
+            x: 1px;
+            y: 1px;
+            width: 3px;
+            height: parent.height - 2px;
+            background: root.program.tone;
+        }
+
+        Rectangle {
+            x: 11px;
+            y: 9px;
+            width: 80px;
+            height: 80px;
+            background: Skin.inset;
+            ShapeView {
+                cells: root.program.shape;
+                columns: root.program.columns;
+                tone: root.program.tone;
+                plus: root.program.plus;
+                cell: 13px;
+                gap: 2px;
+            }
+        }
+
+        // (Its compressed shape, where it has one.)
+        if root.two: ShapeView {
+            x: parent.width - 46px;
+            y: parent.height - 42px;
+            width: 36px;
+            height: 34px;
+            cells: root.program.compressed;
+            columns: root.program.compressed-columns;
+            tone: root.program.tone;
+            plus: false;
+            cell: 6px;
+            gap: 1px;
+        }
+    }
+
+    Name {
+        x: root.words-x;
+        y: 7px;
+        width: parent.width - self.x - (root.program.copies > 0 ? held.width + 6px : 8px);
+        height: 20px;
+        text: root.program.name;
+        size: 15px;
+        color: root.program.flagged ? Skin.bad : root.held-back ? Skin.dim : Skin.text;
+    }
+
+    Text {
+        x: root.words-x;
+        y: 28px;
+        width: parent.width - self.x - 10px;
+        height: 34px;
+        text: root.program.description;
+        color: root.held-back ? Skin.dim : Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+
+    // Where its part is, where that isn't only on the board: over its shape's foot.
+    if root.state != "": Rectangle {
+        x: 11px;
+        y: 73px;
+        width: 80px;
+        height: 16px;
+        background: root.program.state == ProgramState.held ? Skin.cursor : root.held-back ? Skin.bad : Colors.dark;
+        Name {
+            x: 2px;
+            width: parent.width - 4px;
+            text: root.state;
+            size: 11px;
+            color: Skin.action-ink;
+            horizontal-alignment: center;
+        }
+    }
+
+    held := HeldMark {
+        x: parent.width - self.width - 1px;
+        y: 1px;
+        visible: root.program.copies > 0;
+        count: root.program.copies;
+    }
+
+    Cut {
+        cut: 9px;
+        background: Skin.text.with-alpha(0.12);
+        line: transparent;
+        opacity: touch.has-hover && !NavicustView.holding ? 1 : 0;
+        animate opacity {
+            duration: Skin.quick;
+        }
+    }
+
+    touch := TouchArea {
+        changed has-hover => {
+            Nav.hover(Control.programs, root.index, self.has-hover);
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.move && !self.pressed && NavicustView.holding {
+                Nav.choose(Control.drag, 7, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
+            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                Nav.point(Control.programs, root.index);
+                Nav.choose(Control.drag, 0, root.index);
+            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                Nav.choose(Control.drag, 3, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
+            } else if e.button == PointerEventButton.right && e.kind == PointerEventKind.down && NavicustView.holding {
+                Nav.choose(Control.drag, 8, 0);
+            } else if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                Nav.point(Control.programs, root.index);
+                Nav.choose(Control.remove, root.index, 0);
+            }
+        }
+    }
+
+    // Its colors, where it has more than one, the one chosen outlined.
+    if root.program.colors.length > 1: Rectangle {
+        x: root.words-x - 4px;
+        y: parent.height - 33px;
+        width: root.program.colors.length * 22px;
+        height: 30px;
+        for color[i] in root.program.colors: Rectangle {
+            x: i * 22px;
+            width: 22px;
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-width: i == root.program.color ? 1px : 0px;
+                border-color: Skin.text;
+                Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    background: color.tone;
+                }
+            }
+
+            TouchArea {
+                enabled: !NavicustView.holding;
+                mouse-cursor: pointer;
+                clicked => {
+                    Nav.point(Control.programs, root.index);
+                    Nav.choose(Control.color, root.index, i);
+                }
+            }
+        }
+    }
+}
+
+// The programs: their search, their sort, and a card each. With a piece in hand and the pointer over them, a click puts it
+// away.
+component Programs inherits Rectangle {
+    property <length> room: self.width - 12px;
+    property <int> columns: max(1, floor((root.room + 8px) / (228px + 8px)));
+    property <length> card-width: floor((root.room + 8px) / root.columns / 1px) * 1px - 8px;
+    property <int> count: NavicustView.programs.length;
+    property <length> pitch: 98px + 8px;
+    Field {
+        x: 0;
+        y: 0;
+        width: sort.x - 8px;
+        height: 36px;
+        nav: Control.programs-search;
+        text: NavicustView.search;
+        placeholder: Words.search-programs;
+    }
+
+    sort := Select {
+        x: parent.width - 40px - self.width;
+        y: 0;
+        width: min(150px, parent.width * 0.42);
+        height: 36px;
+        nav: Control.programs-sort;
+        value: Words.program-sorts[NavicustView.sort];
+    }
+
+    Direction {
+        x: parent.width - self.width;
+        y: 0;
+        nav: Control.programs-direction;
+        descending: NavicustView.descending;
+    }
+
+    grid := GridView {
+        x: 0;
+        y: 48px;
+        width: parent.width;
+        height: parent.height - self.y;
+        nav: Control.programs;
+        count: root.count;
+        columns: root.columns;
+        starts: [0];
+        cell-width: root.card-width;
+        cell-height: 98px;
+        content-height: ceil(root.count / root.columns) * root.pitch - 8px;
+        // (A mouse's drag of a card takes its program to the board; the wheel scrolls.)
+        mouse-pan: false;
+        for line in ceil(root.count / root.columns): Rectangle {
+            x: 0;
+            y: line * root.pitch;
+            width: root.room;
+            height: 98px;
+            // (Only what is in view is made, and a line past each end of it.)
+            if self.y < grid.scroll + grid.height + root.pitch && self.y + self.height > grid.scroll - root.pitch: Rectangle {
+                for k in min(root.columns, root.count - line * root.columns): ProgramCardView {
+                    x: k * (root.card-width + 8px);
+                    y: 0;
+                    width: root.card-width;
+                    height: 98px;
+                    index: line * root.columns + k;
+                    program: NavicustView.programs[self.index];
+                }
+            }
+        }
+    }
+
+    if root.count == 0 && NavicustView.search != "": Text {
+        y: 72px;
+        width: parent.width;
+        text: Words.no-programs-found;
+        color: Skin.muted;
+        font-family: Skin.body;
+        font-size: 13px;
+        horizontal-alignment: center;
+    }
+
+    RemoveTarget {
+        x: -6px;
+        y: 42px;
+        width: root.width + 12px;
+        height: root.height - 42px;
+        shown: NavicustView.over-list;
+        text: Skin.upper(Words.click-to-put-away);
+    }
+}
+
+// ---- The board -----------------------------------------------------------------------------------------------------
+
+// The piece in hand turned a quarter either way, and compressed, by taps: a touch screen has no wheel, keys or shoulders.
+component Tools inherits Rectangle {
+    in property <bool> stacked;
+    property <length> turn: root.stacked ? (self.width - 8px) / 2 : 44px;
+    // (How wide they are in a row.)
+    out property <length> wide: 2 * (44px + 8px) + (NavicustView.held-compresses ? root.compress + 8px : 0px);
+    property <length> compress: max(110px, compress.natural-width);
+    // (A tap between them misses them alone: it doesn't put the piece back.)
+    TouchArea { }
+
+    Button {
+        x: 0;
+        y: 0;
+        width: root.turn;
+        compact: true;
+        nav: Control.turn-back;
+        TurnMark {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            clockwise: false;
+        }
+    }
+
+    Button {
+        x: root.turn + 8px;
+        y: 0;
+        width: root.turn;
+        compact: true;
+        nav: Control.turn;
+        TurnMark {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            clockwise: true;
+        }
+    }
+
+    compress := Button {
+        x: root.stacked ? 0px : 2 * (root.turn + 8px);
+        y: root.stacked ? 44px : 0px;
+        width: root.stacked ? parent.width : root.compress;
+        visible: NavicustView.held-compresses;
+        compact: true;
+        nav: NavicustView.held-compresses ? Control.compress : Control.none;
+        text: NavicustView.held-compressed ? Skin.upper(Words.uncompress) : Skin.upper(Words.compress);
+    }
+}
+
+// The program under the cursor: its name and what it does, or why a piece couldn't be put down, or what the rules have
+// against it.
+component Said inherits Rectangle {
+    property <bool> named: NavicustView.detail.there;
+    property <string> wrong: NavicustView.notice != "" ? NavicustView.notice : NavicustView.fault != "" ? NavicustView.fault : root.named ? "" : NavicustView.problems;
+    Rectangle {
+        x: 0;
+        y: 3px;
+        width: 14px;
+        height: 14px;
+        visible: root.named;
+        background: NavicustView.detail.tone;
+        Cross {
+            visible: NavicustView.detail.plus;
+            bar: 1.5px;
+        }
+    }
+
+    Name {
+        x: 22px;
+        y: 0;
+        width: parent.width - self.x;
+        height: 20px;
+        visible: root.named;
+        text: NavicustView.detail.name;
+        size: 15px;
+    }
+
+    Text {
+        x: 0;
+        y: root.named ? 21px : 0px;
+        width: parent.width;
+        height: parent.height - self.y;
+        text: root.wrong != "" ? root.wrong : NavicustView.detail.description;
+        color: root.wrong != "" ? Skin.bad : Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+}
+
+// The color bar: a slot a color, filled as its color comes on the board and emptied as it leaves, and those past the bar's
+// own (`taken`) after its frame.
+component LiveColors inherits Rectangle {
+    in property <[ColorSlot]> slots;
+    in property <int> taken;
+    in property <int> room;
+    property <length> slot-width: 18px;
+    property <length> pitch: root.slot-width + 3px;
+    width: 3px + max(root.taken, root.room) * root.pitch;
+    height: 18px;
+    Rectangle {
+        x: 0;
+        width: 3px + root.taken * root.pitch;
+        visible: root.slots.length > 0;
+        background: Skin.inset;
+        border-width: 1px;
+        border-color: Skin.line;
+    }
+
+    // (By their numbers: a new list of them would make them anew, and they wouldn't move.)
+    for i in root.slots.length: Rectangle {
+        property <ColorSlot> slot: root.slots[i];
+        // The color it empties in: its last.
+        property <color> last;
+        function keep() {
+            if self.slot.filled {
+                self.last = self.slot.tone;
+            }
+        }
+        init => {
+            self.keep();
+        }
+        changed slot => {
+            self.keep();
+        }
+        x: 3px + i * root.pitch;
+        y: 3px;
+        width: root.slot-width;
+        height: 12px;
+        // (An empty slot: its place, faintly.)
+        Rectangle {
+            visible: fill.width < parent.width;
+            border-width: 1px;
+            border-color: Skin.line;
+        }
+
+        fill := Rectangle {
+            x: 0;
+            width: parent.slot.filled ? parent.width : 0px;
+            background: parent.slot.filled ? parent.slot.tone : parent.last;
+            animate width, background {
+                duration: Skin.settle;
+                easing: ease-out;
+            }
+        }
+    }
+}
+
+component BoardPane inherits Rectangle {
+    property <length> pad: Skin.upright ? 0px : 14px;
+    property <length> head: 40px;
+    // Beside the board, held sideways: the program under the cursor, and the effects or the piece's buttons.
+    property <length> side: Held.sideways ? 136px : 0px;
+    property <length> foot: Skin.upright ? 52px : 0px;
+    property <length> said: 56px;
+    property <length> facts: !NavicustView.has-effects ? 0px : Skin.upright ? 92px : 146px;
+    property <length> arrows: 30px;
+    property <length> board-width: self.width - root.side;
+    property <int> n: max(1, NavicustView.columns);
+    property <length> across: (root.board-width - 2 * root.arrows + 3px) / root.n - 3px;
+    property <length> down: (self.height - root.head - (Held.sideways ? 20px : root.said + root.facts + root.foot + 24px) + 3px) / root.n - 3px;
+    property <length> cell: clamp(floor(min(root.across, root.down) / 1px) * 1px, 16px, 64px);
+    property <length> board-height: root.n * (root.cell + 3px) - 3px + 20px;
+    property <length> under: root.head + root.board-height + 4px;
+    PanelBack {
+        visible: !Skin.upright;
+        accent: true;
+    }
+
+    title := Label {
+        x: root.pad;
+        y: 10px;
+        width: self.preferred-width;
+        height: 20px;
+        text: Skin.upper(Words.navicust);
+        color: NavicustView.in-list ? Skin.muted : Skin.cursor;
+    }
+
+    LiveColors {
+        x: title.x + title.width + 14px;
+        y: 20px - self.height / 2;
+        slots: NavicustView.color-bar;
+        taken: NavicustView.bar-slots;
+        room: NavicustView.bar-room;
+    }
+
+    WordButton {
+        x: parent.width - root.pad + self.pad - self.width;
+        y: 20px - self.height / 2;
+        nav: Control.clear;
+        text: Skin.upper(Words.clear);
+        enabled: NavicustView.clearable;
+    }
+
+    if NavicustView.board: LiveBoard {
+        x: 0;
+        y: root.head;
+        width: root.board-width;
+        height: root.board-height;
+        cell: root.cell;
+    }
+
+    Said {
+        x: Held.sideways ? root.board-width : root.pad;
+        y: Held.sideways ? root.head + 10px : root.under;
+        width: Held.sideways ? root.side - 14px : parent.width - 2 * root.pad;
+        height: root.said + (Held.sideways ? 16px : 0px);
+    }
+
+    if !Held.sideways && NavicustView.has-effects: Rectangle {
+        x: root.pad;
+        y: root.under + root.said + 8px;
+        width: parent.width - 2 * root.pad;
+        height: parent.height - self.y - root.foot - 8px;
+        Facts {
+            x: 0;
+            width: (parent.width - 16px) / 2;
+            lines: NavicustView.effects;
+        }
+
+        Facts {
+            x: (parent.width + 16px) / 2;
+            width: (parent.width - 16px) / 2;
+            bugs: true;
+            lines: NavicustView.bugs;
+        }
+    }
+
+    if Held.sideways && !NavicustView.holding && NavicustView.has-effects: Rectangle {
+        x: root.board-width;
+        y: root.head + 10px + root.said + 24px;
+        width: root.side - 14px;
+        height: parent.height - self.y - 10px;
+        Facts {
+            y: 0;
+            height: (parent.height - 6px) * 0.6;
+            lines: NavicustView.effects;
+        }
+
+        Facts {
+            y: (parent.height - 6px) * 0.6 + 6px;
+            height: (parent.height - 6px) * 0.4;
+            bugs: true;
+            lines: NavicustView.bugs;
+        }
+    }
+
+    if Held.sideways && NavicustView.holding: Tools {
+        x: root.board-width;
+        y: root.head + 10px + root.said + 24px;
+        width: root.side - 14px;
+        height: 80px;
+        stacked: true;
+    }
+
+    // An upright phone's way to the programs; with a piece in hand, its buttons and PUT AWAY.
+    if Skin.upright && NavicustView.holding: tools := Tools {
+        x: 0;
+        y: parent.height - 44px;
+        width: self.wide - 8px;
+        height: 44px;
+    }
+
+    if Skin.upright: Button {
+        x: NavicustView.holding ? 104px + (NavicustView.held-compresses ? 130px : 0px) : 0px;
+        y: parent.height - 44px;
+        width: parent.width - self.x;
+        nav: Control.open-programs;
+        text: NavicustView.holding ? Skin.upper(Words.put-away) : Skin.upper(Words.programs);
+        kind: ButtonKind.main;
+    }
+}
+
+export component NavicustTab inherits Rectangle {
+    property <length> left: Skin.upright ? self.width : Held.sideways ? min(self.width * 0.6, self.height + 136px) : clamp(self.width * 0.35, 380px, 460px);
+    property <length> gap: Held.sideways ? 12px : 20px;
+    // (Under everything: with a piece in hand, a click where nothing else takes it puts it back where it was, or, under
+    // the cards, away; a right click puts it away; and the pointer's moves are told.)
     TouchArea {
         pointer-event(e) => {
             if e.kind == PointerEventKind.move && !self.pressed && NavicustView.holding {
@@ -1300,401 +1571,23 @@ export component NavicustTab inherits Rectangle {
         }
     }
 
-    PanelBack {
-        x: root.strip-x;
-        y: root.top;
+    BoardPane {
+        x: 0;
+        y: 0;
+        width: root.left;
+        height: parent.height;
+    }
+
+    if !Skin.upright: Programs {
+        x: root.left + root.gap;
+        y: 0;
         width: parent.width - self.x;
-        height: Skin.handheld ? 0px : 104px;
-        visible: !Skin.handheld;
-    }
-
-    if !Skin.handheld && NavicustView.detail.there: Rectangle {
-        x: root.strip-x;
-        y: root.top;
-        width: root.words-x - root.strip-x;
-        height: 104px;
-        // (The compressed shape first, then the whole one. A program of one shape alone has that one, first and
-        // with no word: it is neither.)
-        ShapeView {
-            x: 16px;
-            y: 12px;
-            width: root.shape-width;
-            height: 62px;
-            cells: root.two-shapes ? NavicustView.detail.compressed : NavicustView.detail.shape;
-            columns: root.two-shapes ? NavicustView.detail.compressed-columns : NavicustView.detail.columns;
-            tone: NavicustView.detail.tone;
-            plus: NavicustView.detail.plus;
-        }
-
-        Label {
-            x: 16px;
-            y: 78px;
-            width: root.shape-width;
-            height: 14px;
-            visible: root.two-shapes;
-            text: Skin.upper(Words.compressed);
-            horizontal-alignment: center;
-        }
-
-        ShapeView {
-            x: 16px + root.shape-width + 8px;
-            y: 12px;
-            width: root.shape-width;
-            height: 62px;
-            visible: root.two-shapes;
-            cells: NavicustView.detail.shape;
-            columns: NavicustView.detail.columns;
-            tone: NavicustView.detail.tone;
-            plus: NavicustView.detail.plus;
-        }
-
-        Label {
-            x: 16px + root.shape-width + 8px;
-            y: 78px;
-            width: root.shape-width;
-            height: 14px;
-            visible: root.two-shapes;
-            text: Skin.upper(Words.uncompressed);
-            horizontal-alignment: center;
-        }
-    }
-
-    Rectangle {
-        x: root.words-x;
-        y: root.name-y + 2px;
-        width: 16px;
-        height: 16px;
-        visible: !Skin.handheld && NavicustView.detail.there;
-        background: NavicustView.detail.tone;
-        Cross {
-            visible: NavicustView.detail.plus;
-            bar: 1.5px;
-        }
-    }
-
-    Text {
-        x: root.words-x + 26px;
-        y: root.name-y;
-        width: parent.width - self.x - 16px;
-        height: 20px;
-        visible: !Skin.handheld;
-        text: NavicustView.detail.name;
-        color: Skin.text;
-        font-family: Skin.body;
-        font-size: 16px;
-        font-weight: 700;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-
-    Text {
-        x: root.words-x;
-        y: root.name-y + 24px;
-        width: parent.width - self.x - 16px;
-        height: 36px;
-        visible: !Skin.handheld && !(NavicustView.notice != "" || NavicustView.fault != "");
-        text: NavicustView.detail.description;
-        color: Skin.muted;
-        font-family: Skin.body;
-        font-size: 13px;
-        vertical-alignment: center;
-        wrap: TextWrap.word-wrap;
-        overflow: elide;
-    }
-
-    HorizontalLayout {
-        x: root.words-x;
-        y: root.name-y + 64px;
-        width: parent.width - self.x - 16px;
-        height: 16px;
-        visible: !Skin.handheld && NavicustView.detail.there;
-        spacing: 6px;
-        alignment: start;
-        Text {
-            text: Words.colors;
-            color: Skin.muted;
-            font-family: Skin.body;
-            font-size: 12px;
-            vertical-alignment: center;
-        }
-
-        Rectangle {
-            width: 2px;
-        }
-
-        for tone[i] in NavicustView.detail.colors: Rectangle {
-            width: 16px;
-            height: 16px;
-            border-width: i == NavicustView.detail.color ? 1px : 0px;
-            border-color: Skin.text;
-            Rectangle {
-                x: 3px;
-                y: 3px;
-                width: 10px;
-                height: 10px;
-                background: tone;
-            }
-        }
-    }
-
-    // ---- The board, framed.
-    PanelBack {
-        x: 0;
-        y: root.board-y;
-        width: root.frame-width;
-        height: root.head-height + root.board-height;
-        visible: NavicustView.board;
-    }
-
-    board-title := Label {
-        x: 12px;
-        y: root.board-y;
-        width: max(0px, clear.x + clear.pad - 12px - self.x);
-        height: root.head-height;
-        visible: NavicustView.board;
-        text: Skin.upper(Words.navicust);
-        color: NavicustView.in-list ? Skin.muted : Skin.cursor;
-    }
-
-    color-bar := ColorBar {
-        x: root.bar-x;
-        y: root.board-y + (root.head-height - self.height) / 2;
-        visible: NavicustView.board;
-        slots: NavicustView.color-bar;
-        taken: NavicustView.bar-slots;
-        room: NavicustView.bar-room;
-    }
-
-    if NavicustView.board: LiveBoard {
-        x: 0;
-        y: root.board-top;
-        width: root.board-width;
-        height: root.board-height;
-        cell: root.cell;
-        gap: root.gap;
-    }
-
-    // ---- The key under the board. (Sideways, in the column beside it.)
-    key := BoardKey {
-        x: Held.sideways ? root.column-x : 0px;
-        y: Held.sideways ? root.board-top + 12px : root.key-y;
-        visible: NavicustView.board && !root.tools-over-key;
-        room: root.board-width;
-        ring: NavicustView.ring;
-        column: Held.sideways;
-    }
-
-    // (Why the piece in hand couldn't be put down: the strip's refusal, in its description's place; else what the
-    // rules have against the program it describes.
-    // A phone has no strip: its line is under the key.)
-    Refusal {
-        x: root.words-x;
-        y: root.name-y + 24px;
-        width: root.width - self.x - 16px;
-        visible: !Skin.handheld;
-        text: NavicustView.notice;
-        problem: NavicustView.fault;
-
-        Rectangle { }  // (Copied in.)
-    }
-
-    // (Sideways at the foot of the column beside the board; what the game's rules have against the NaviCust is after
-    // PROGRAMS there.)
-    Message {
-        x: Held.sideways ? root.column-x : 0px;
-        y: Held.sideways ? root.notice-y : root.key-y + root.key-height + 10px;
-        width: Held.sideways ? root.column-width - 12px : root.board-width;
-        visible: Skin.handheld;
-        text: NavicustView.notice;
-    }
-
-    // (Where nothing was refused, what the game's rules have against the NaviCust, on the same line.)
-    ProblemNote {
-        x: 0;
-        y: root.key-y + root.key-height + 10px;
-        width: root.board-width;
-        horizontal-alignment: left;
-        visible: Skin.upright && NavicustView.notice == "";
-        text: NavicustView.problems;
-    }
-
-    // ---- The programs: an open list beside the board; on a phone a sheet, which PROGRAMS opens (with a piece in hand,
-    // PUT AWAY: it puts the piece away into the list, as a click on the list does).
-    if !Skin.upright: ProgramsPane {
-        x: root.list-x;
-        y: root.list-y;
-        width: root.list-width;
-        height: max(0px, root.height - root.list-y);
-        title-width: NavicustView.board ? root.list-width : max(0px, clear.x + clear.pad - 12px - root.list-x);
-        note: Held.sideways;
-        lit: NavicustView.in-list;
-    }
-
-    Button {
-        x: root.put-away-x;
-        y: root.list-y;
-        width: root.width - root.put-away-x;
-        visible: Skin.upright;
-        nav: Skin.upright ? Control.open-programs : Control.none;
-        text: NavicustView.holding ? Skin.upper(Words.put-away) : Skin.upper(Words.programs);
-    }
-
-    // ---- The piece in hand turned a quarter either way, and compressed where it has two shapes, by taps: a touch
-    // screen has no wheel, keys or shoulders. On a phone alone: upright at the start of PUT AWAY's row, sideways in the
-    // column beside the board, in the place of the effects and the bugs while a piece is in hand. Each is there only
-    // while a piece is in hand, so the cursor never rests on one that does nothing.
-    property <bool> tools: Skin.handheld && NavicustView.holding && NavicustView.board;
-    property <length> turn-width: Held.sideways ? (root.column-width - 12px - 8px) / 2 : 44px;
-    property <length> compress-width: Held.sideways ? root.column-width - 12px : max(120px, compress-word.preferred-width + 32px);
-    property <length> tools-x: Held.sideways ? root.column-x : 0px;
-    // (Where the board is too low for the key and the buttons under it, they are in the key's place.)
-    property <bool> tools-over-key: root.tools && Held.sideways && root.facts-y + 76px > root.notice-y;
-    property <length> tools-y: !Held.sideways ? root.list-y : root.tools-over-key ? root.board-top + 12px : root.facts-y;
-    property <length> put-away-x: root.tools && Skin.upright ? 2 * (root.turn-width + 8px) + (NavicustView.held-compresses ? root.compress-width + 8px : 0px) : 0px;
-    // (COMPRESS's words as an upright phone's button sets them, measured: it is as wide as they ask, PUT AWAY the
-    // rest.)
-    compress-word := Text {
-        visible: false;
-        text: NavicustView.held-compressed ? Skin.upper(Words.uncompress) : Skin.upper(Words.compress);
-        font-family: Skin.display;
-        font-size: 13px;
-        font-weight: Skin.display-semibold;
-        letter-spacing: Skin.button-tracking;
-    }
-
-    // (A tap between them misses them alone: it doesn't put the piece back, as one off the board does.)
-    if root.tools: TouchArea {
-        x: root.tools-x;
-        y: root.tools-y;
-        width: Held.sideways ? root.column-width - 12px : root.put-away-x;
-        height: Held.sideways ? 32px + 12px + 32px : 40px;
-    }
-
-    if root.tools: Button {
-        x: root.tools-x;
-        y: root.tools-y;
-        width: root.turn-width;
-        compact: true;
-        nav: Control.turn-back;
-        TurnMark {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            clockwise: false;
-        }
-    }
-
-    if root.tools: Button {
-        x: root.tools-x + root.turn-width + 8px;
-        y: root.tools-y;
-        width: root.turn-width;
-        compact: true;
-        nav: Control.turn;
-        TurnMark {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            clockwise: true;
-        }
-    }
-
-    if root.tools && NavicustView.held-compresses: Button {
-        x: Held.sideways ? root.tools-x : 2 * (root.turn-width + 8px);
-        // (Sideways a row under the turns, the two rows' taps meeting at 44 each.)
-        y: Held.sideways ? root.tools-y + 32px + 12px : root.tools-y;
-        width: root.compress-width;
-        compact: true;
-        nav: Control.compress;
-        text: compress-word.text;
-    }
-
-    // CLEAR: every placed program taken off the board, asked first; dim where none is. With the board, at the right end
-    // of its pane's header; where the game draws none, at the right end of the programs' title's line.
-    clear := WordButton {
-        x: NavicustView.board || Skin.upright ? root.frame-width - 12px + self.pad - self.width : root.list-x + root.list-width + self.pad - self.width;
-        y: NavicustView.board || Skin.upright ? root.board-y + (root.head-height - self.height) / 2 : root.list-y + 2px;
-        nav: Control.clear;
-        text: Skin.upper(Words.clear);
-        enabled: NavicustView.clearable;
-    }
-
-    // ---- What the NaviCust does, and its bugs: two panels beside the list, or on a phone a line each (sideways each
-    // its title over its words in the column beside the board).
-    if !Skin.handheld && NavicustView.has-effects: Rectangle {
-        PanelBack {
-            x: root.side-x;
-            y: root.body-y;
-            width: root.side-width;
-            height: root.effects-height;
-            accent: false;
-        }
-
-        for line[i] in NavicustView.effects: EffectRow {
-            x: root.side-x + 16px;
-            y: root.body-y + 10px + i * 20px;
-            width: root.side-width - 32px;
-            line: line;
-        }
-
-        PanelBack {
-            x: root.side-x;
-            y: root.body-y + root.effects-height + 12px;
-            width: root.side-width;
-            height: root.effects-height;
-            accent: false;
-        }
-
-        for line[i] in NavicustView.bugs: EffectRow {
-            x: root.side-x + 16px;
-            y: root.body-y + root.effects-height + 12px + 10px + i * 20px;
-            width: root.side-width - 32px;
-            line: line;
-        }
-    }
-
-    if Skin.handheld && NavicustView.has-effects: Rectangle {
-        for line[i] in [{ title: Words.effects, text: Words.join(NavicustView.effect-items), bug: false }, { title: Words.bugs, text: Words.join(NavicustView.bug-items), bug: true }]: Rectangle {
-            x: Held.sideways ? root.column-x : 0px;
-            y: Held.sideways ? root.facts-y + i * root.fact-pitch : root.lines-y + i * 22px;
-            width: Held.sideways ? root.column-width - 12px : root.width;
-            height: Held.sideways ? root.fact-pitch - 6px : 16px;
-            // (Sideways a piece in hand's buttons take their place.)
-            visible: !Held.sideways || (NavicustView.board && !root.tools);
-            Text {
-                x: 0;
-                y: 0;
-                width: Held.sideways ? parent.width : 96px;
-                height: 16px;
-                text: line.title;
-                color: Skin.muted;
-                font-family: Skin.body;
-                font-size: 13px;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-
-            Text {
-                x: Held.sideways ? 0px : 100px;
-                y: Held.sideways ? 18px : 0px;
-                width: parent.width - self.x;
-                height: parent.height - self.y;
-                text: line.text == "" ? Words.none : line.text;
-                color: line.text == "" ? Skin.dim : (line.bug ? Colors.bug : Skin.text);
-                font-family: Skin.body;
-                font-size: 13px;
-                font-weight: 600;
-                vertical-alignment: Held.sideways ? TextVerticalAlignment.top : TextVerticalAlignment.center;
-                wrap: Held.sideways ? TextWrap.word-wrap : TextWrap.no-wrap;
-                overflow: elide;
-            }
-        }
+        height: parent.height;
     }
 }
 
-// What the NaviCust tab opens over the window: on a phone, the programs as a sheet from the bottom (their title, what
-// the game's rules have against the NaviCust, the search and the list), as the other tabs' libraries are. PROGRAMS on
-// the tab opens it; a program taken (into hand, over the board), a tap on the shade or Back shuts it. Its controls'
-// names begin with `programs`: while it is open the keys reach nothing else.
+// An upright phone's programs, over the board: one taken shuts it, the piece in hand over the board.
 export component NavicustOverlay inherits Rectangle {
-    property <length> sheet-height: min(self.height - 72px, 660px);
     arrive := Tween { }
 
     Rectangle {
@@ -1709,8 +1602,8 @@ export component NavicustOverlay inherits Rectangle {
 
     Rectangle {
         x: 0;
-        y: parent.height - root.sheet-height + (1 - arrive.t) * 24px;
-        height: root.sheet-height;
+        y: 56px + (1 - arrive.t) * 24px;
+        height: parent.height - 56px;
         opacity: arrive.t;
         background: Skin.panel;
         TouchArea { }
@@ -1721,14 +1614,28 @@ export component NavicustOverlay inherits Rectangle {
             background: Skin.line;
         }
 
-        ProgramsPane {
+        Label {
             x: 16px;
-            y: 16px;
-            width: parent.width - 32px;
-            height: parent.height - self.y - 8px;
-            title-width: self.width / 2;
-            note: true;
-            lit: true;
+            y: 10px;
+            width: parent.width - 140px;
+            height: 32px;
+            text: Skin.upper(Words.programs);
+        }
+
+        Button {
+            x: parent.width - self.width - 12px;
+            y: 8px;
+            width: self.natural-width;
+            compact: true;
+            nav: Control.programs-close;
+            text: Skin.upper(Words.done);
+        }
+
+        Programs {
+            x: 12px;
+            y: 56px;
+            width: parent.width - 20px;
+            height: parent.height - self.y;
         }
     }
 }

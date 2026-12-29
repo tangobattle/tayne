@@ -1,49 +1,32 @@
-// The party's page of a build's editor: the navi's partners, each with the programs filling its PartyCust gauge. A
-// two-level list, and a library that follows it: for a navi's slot it lists navis, for a program's, programs.
+// The party's page of a build's editor. At the left, framed, the partners, a card each: its art, or the game's face of it,
+// its name and what it has, its PartyCust gauge, and the programs filling it. At the right the navis, a face each, and
+// under them the programs for the partner the cursor was last on, a card each. On a phone the partners have the page, and
+// one pressed opens the navis and the programs as a sheet (`PartyOverlay`).
 //
-// - the strip at the right, over the library, describes what is under the cursor (or the pointer): a program (its name, its slots and
-//   whether they fit, what it does, its kind) or a navi (its version; its HP, buster attack, special chip attack and
-//   its gauge's slots, what its programs add to them, and its element, its icon a stat's value);
-// - at the left, framed, PARTY, its counts in its head as the folder's are (Partners, Navi changes) and CLEAR at its
-//   end; under them its slots, one list (`slots`): a partner's head (its face and name, its gauge and the blocks used
-//   of it), its programs under it a level in, and an Empty row at their end while its list has room; and an Empty head
-//   for each place the party has no partner in. The slot the cursor was last on is marked as a list's chosen row is;
-// - at the right the library of what goes in that slot: for a head (a partner's, or Empty) the navis, in their
-//   versions' order, each its face, name and version's mark; for a program or a partner's Empty row the programs, each
-//   its blocks, name and cost. Why one can't go in is said in its row (the error red, the row greyed), as the patch
-//   cards' library says it. Enter (or a click) on a slot goes into the library; Enter on a library's row puts it
-//   in the slot (a navi in its place, a program in its place or at the list's end); Back goes back to the slot.
+// A partner's programs, the library's and its navis are dragged: a program into a partner's list, in it, or into the
+// other's; a navi onto a card; a partner onto another's card (they trade places, programs with them); and onto the library
+// to take one out. Why one can't go in is said on what is dragged.
 //
-// A program's blocks are in a column as wide as the most a program of the collection fills (`most-blocks`), its name
-// after it at the same place in every row; the strip's are as small as that many take in the face's box.
-//
-// Dragged, as the patch cards' page's cards are: a program into a partner's list (a gap opening where it would go, the
-// dragged row over it whole, saying why where it can't go in), in it, into the other partner's, onto the library (taken
-// out); a library's program into a partner's list; a library's navi onto a head (it goes in in that place); a partner's
-// head onto another's (they trade places, programs with them), onto the library (taken out).
-//
-// On a phone, which has no strip, PARTY is the tab's width, and a button under it opens the slot's library as a sheet
-// (`PartyOverlay`). Held sideways there is no strip either: PARTY's head is the phone's, and the library is beside it.
-//
-// The app fills `PartyView`, and supplies the page's colors, sizes and words (`@app/battlenetwork.slint`) and the
-// controls it names (`@app/control.slint`).
+// The app fills `PartyView`, and supplies the page's colors and words (`@app/battlenetwork.slint`) and the controls it
+// names (`@app/control.slint`).
 
-import { Colors, Layout, Words } from "@app/battlenetwork.slint";
+import { Colors, Words } from "@app/battlenetwork.slint";
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
-import { Button, WordButton } from "@tayne/controls.slint";
-import { DropGap, RemoveTarget } from "@tayne/dragged.slint";
-import { Shake, Tween } from "@tayne/motion.slint";
-import { Drag, Nav } from "@tayne/nav.slint";
+import { WordButton } from "@tayne/controls.slint";
+import { RemoveTarget } from "@tayne/dragged.slint";
+import { Shake } from "@tayne/motion.slint";
+import { Drag, Focusable } from "@tayne/nav.slint";
 import { PanelBack } from "@tayne/panels.slint";
-import { ListView, RowTouch } from "@tayne/scroll.slint";
-import { Label, ProblemNote, Refusal } from "@tayne/text.slint";
-import { CountBox, ElementIcon, Face, Held, LibraryHead, LibraryRowLook, StatLine, VersionMark, VersionTag } from "parts.slint";
+import { GridView, RowTouch, ScrollPage } from "@tayne/scroll.slint";
+import { Cut } from "@tayne/shapes.slint";
+import { Label, ProblemNote } from "@tayne/text.slint";
+import { LibraryLine, Name, Number, Sheet } from "cards.slint";
+import { ElementIcon, Face, Held, StatLine, VersionTag } from "parts.slint";
 
-// A row of the library or a program of a partner's: its name, a note beside it (a partner's held back by the build's
-// ruleset: `bad`, "Not allowed") or why it won't go in (`why`, the row greyed), and what leads it: a program's blocks in
-// its color (and its cost at its end), or a navi's face (and its version's mark after its name). What it does is the
-// strip's. `bad`: a problem is about it.
+// A program, the library's or a partner's: its name, a note beside it (a partner's held back by the build's ruleset:
+// "Not allowed") or why it can't go in (`why`), the slots it fills, in its color, and what it does. `bad`: a problem is
+// about it.
 export struct PartyRow {
     name: string,
     note: string,
@@ -51,8 +34,7 @@ export struct PartyRow {
     blocks: int,
     tone: color,
     bad: bool,
-    face: image,
-    version: VersionTag,
+    effects: [string],
 }
 
 // What a slot of PARTY's list is: a partner's head, a program of it, the Empty row at its list's end, an Empty head (a
@@ -81,40 +63,43 @@ export struct PartySlot {
     row: PartyRow,
 }
 
-// What the strip describes, as the Folder tab's strip lays a chip out: a navi (its face) or a program (its blocks), its
-// name (a navi's with its version's mark), a line of what it is (`description`: what a program does, its effects listed
-// by `Words.join`; a navi's stats in its place, its element's icon the last's value), a program's facts; why it can't go
-// in (`problem`, a refusal) or what the build's problems have against it (`fault`).
-export struct PartyDetail {
+// A partner, or a place the party has none in: which slot its head is, how many lines of programs are over its card in
+// the cards before it, and how many its own has.
+export struct PartnerCard {
+    slot: int,
     there: bool,
-    face: image,
-    name: string,
-    version: VersionTag,
-    blocks: int,
-    tone: color,
-    description: [string],
-    // A navi's stats (HP, Attack: their labels the strip's; a stat of the rules' own with its own), what its
-    // programs added in cyan, as the Navi tab says them; and its element's icon, a stat after them (Element).
+    art: string,
     stats: [StatLine],
     element: image,
-    facts: [string],
-    problem: string,
-    fault: string,
+    over: int,
+    lines: int,
+}
+
+// Where a slot is: its partner's card, and its line of the card's programs (a head's: -1).
+export struct PartyPlace {
+    card: int,
+    line: int,
+}
+
+// A navi as a partner: whether it is the marked partner, in the party, or why it can't be in it.
+export struct PartyFace {
+    name: string,
+    art: string,
+    face: image,
+    version: VersionTag,
+    chosen: bool,
+    why: string,
 }
 
 // What the page shows: the app sets these.
 export global PartyView {
-    in property <PartyDetail> detail;
     // PARTY's counts: the partners against the most there may be, the round's navi changes.
     in property <int> partners;
     in property <int> room;
-    in property <bool> has-changes: true;
-    in property <int> changes;
     // PARTY's slots, and the one the library is of (the cursor was last on it: marked).
     in property <[PartySlot]> slots;
     in property <int> slot;
-    // The library lists navis (the slot is a head), else programs; and the marked partner's gauge's blocks free.
-    in property <bool> navis-shown;
+    // The free slots of the marked partner's gauge.
     in property <int> free;
     // The library: its rows as sorted and searched, the sort (its place in the app's, `Words.party-navi-sorts` or `party-program-sorts`) and its direction.
     in property <[PartyRow]> rows;
@@ -123,8 +108,6 @@ export global PartyView {
     in property <bool> descending;
     // What the game's rules have against the party: a phone's line in PARTY's head.
     in property <string> problems;
-    // The most blocks a program of the collection fills: the blocks' column of a program's row is as wide as that.
-    in property <int> most-blocks: 1;
     // Why what is dragged can't go into the slot it is over (empty: it can, or it is over none): said in the dragged
     // row, which is over the gap that opens all the same.
     in property <string> drag-why;
@@ -133,673 +116,666 @@ export global PartyView {
     in property <int> refused-seq;
     // The cursor is in the library: its title is lit, PARTY's isn't.
     in property <bool> in-library;
-
+    // What the rules have against the slot under the cursor (or the pointer), or why what was asked there wasn't done.
+    in property <string> fault;
+    // The party's cards, and `slots`' places in them.
+    in property <[PartnerCard]> cards;
+    in property <[PartyPlace]> places;
+    // The navis there are, and the one under the cursor or the pointer among them (-1: none).
+    in property <[PartyFace]> navis;
+    in property <int> on: -1;
+    // The marked partner's name.
+    in property <string> whose;
+    // A navi's art in a place of this shape (as `NaviView.portrait`), and the display's pixels to a unit.
+    pure callback portrait(art: string, width: length, height: length, slant: length, corner: length, faint: bool, pixels: float) -> image;
+    in property <float> pixels: 1;
 }
 
-// A gauge (or a program's blocks): a fixed run of `count` equal slots, `size` square, its width the count's alone. The
-// first `filled` are filled, each in its program's color (`tones`, else `tone`), a program's slots touching as one
-// piece and a line inside the run between two programs (`runs`: each slot's program); the rest outlined slots. (Past the
-// count nothing more is drawn: the used and total beside it say so, in the error red.)
-component Blocks inherits Rectangle {
+// What is dragged: a slot of the party's, a program or a navi of the library.
+global Moved {
+    out property <bool> slot: Drag.on && Drag.list == Control.slots;
+    out property <bool> program: Drag.on && Drag.list == Control.lib-rows;
+    out property <bool> navi: Drag.on && Drag.list == Control.lib-navis;
+    out property <int> to: (self.slot || self.program || self.navi) && Drag.into == Control.slots ? Drag.to : -1;
+    // The slot a program would go in before.
+    out property <int> before: self.to < 0 || Drag.swap ? -1 : self.slot && self.to >= Drag.from ? self.to + 1 : self.to;
+}
+
+// A gauge's slots, or a program's: those filled in their programs' colors, a line between two programs. A gauge's (`moves`)
+// fill and empty along it.
+component Slots inherits Rectangle {
     in property <int> count;
-    in property <int> filled;
+    in property <int> filled: root.count;
     in property <[color]> tones;
     in property <[int]> runs;
-    in property <color> tone: Skin.cursor;
-    in property <length> size: 10px;
-    width: root.count * root.size;
+    in property <color> tone;
+    in property <length> size: 12px;
+    in property <bool> moves;
+    property <float> level: root.filled;
+    animate level {
+        duration: root.moves ? Skin.settle : 0ms;
+        easing: ease-out;
+    }
+
+    width: root.count * (root.size + 2px);
     height: root.size;
     for i in root.count: Rectangle {
         property <bool> full: i < root.filled;
-        // (The first slot of a program after another: a line at its left edge.)
-        property <bool> starts: i > 0 && i < root.runs.length && root.runs[i - 1] != root.runs[i];
-        x: i * root.size;
-        y: 0;
-        width: root.size;
-        height: root.size;
-        background: self.full ? (i < root.tones.length ? root.tones[i] : root.tone) : transparent;
-        border-width: self.full ? 0px : 1px;
-        border-color: Skin.dim;
+        property <bool> joined: self.full && i + 1 < root.filled && i + 1 < root.runs.length && root.runs[i] == root.runs[i + 1];
+        property <color> own: i < root.tones.length ? root.tones[i] : root.tone;
+        // The color it empties in: its last program's.
+        property <color> last;
+        function keep() {
+            if self.full {
+                self.last = self.own;
+            }
+        }
+        init => {
+            self.keep();
+        }
+        changed own => {
+            self.keep();
+        }
+        changed full => {
+            self.keep();
+        }
+        x: i * (root.size + 2px);
+        width: root.size + (self.joined ? 2px : 0px);
         Rectangle {
             x: 0;
-            width: 1px;
-            visible: parent.full && parent.starts;
-            background: Colors.piece-edge;
+            width: root.size;
+            visible: root.level < i + 1;
+            background: Skin.inset;
+            border-width: 1px;
+            border-color: Skin.line;
         }
-    }
-}
 
-// What a row of the library or a partner's program shows (the one dragged, under the pointer, too), as a library's row
-// looks (`LibraryRowLook`, the Patch cards tab's cards'): what leads it (a program's blocks, in a column as wide as the
-// most a program fills, its name at the same place in every row; a navi's face), its name (a navi's with its version's
-// mark), why it won't go in (or, held back, that it isn't allowed) where a card's note is, a program's cost where a
-// card's MB is. Its touch is its row's, which stays where the row is while it shifts.
-component ProgramLine inherits Rectangle {
-    in property <PartyRow> row-data;
-    in property <length> dx;
-    property <bool> navi: root.row-data.face.width > 0;
-    LibraryRowLook {
-        inert: true;
-        lead-width: root.navi ? 32px : max(1, PartyView.most-blocks) * 10px;
-        name: root.row-data.name;
-        version: root.row-data.version;
-        refused: root.row-data.why != "";
-        note: root.row-data.why != "" ? root.row-data.why : root.row-data.note;
-        bad: root.row-data.why != "" || root.row-data.bad;
-        end: root.navi ? "" : root.row-data.blocks;
-        dx: root.dx;
-        if root.navi: Face {
+        Rectangle {
             x: 0;
-            y: (parent.height - 16px) / 2;
-            width: 32px;
-            height: 16px;
-            source: root.row-data.face;
-            opacity: root.row-data.why != "" ? 0.4 : 1;
-        }
-        if !root.navi: Blocks {
-            x: 0;
-            y: (parent.height - self.height) / 2;
-            count: root.row-data.blocks;
-            filled: root.row-data.blocks;
-            tone: root.row-data.tone;
-            opacity: root.row-data.why != "" ? 0.4 : 1;
+            width: parent.width * clamp(root.level - i, 0, 1);
+            background: parent.full ? parent.own : parent.last;
         }
     }
 }
 
-// A row of the library: its touch (dragged into PARTY's slots), its row.
-component RowView inherits Rectangle {
-    in property <PartyRow> row-data;
-    in property <int> nav-index;
-    in property <bool> draggable;
-    in property <length> dx;
-    Rectangle {
-        background: touch.has-hover && !Drag.on ? @linear-gradient(90deg, Skin.tint-hover 0%, Skin.clear 85%) : transparent;
-    }
-
-    ProgramLine {
-        dx: root.dx;
-        row-data: root.row-data;
-    }
-
-    touch := RowTouch {
-        nav: Control.lib-rows;
-        nav-index: root.nav-index;
-        drag: root.draggable ? Control.lib-rows : Control.none;
-        describes: true;
-    }
-}
-
-// The library's rows (`lib.rows`): the navis or the programs the slot takes.
-component RowsList inherits Rectangle {
-    in property <bool> draggable;
-    shake := Shake {
-        seq: PartyView.refused-seq;
-    }
-
-    list := ListView {
-        x: 0;
-        y: 0;
+component NaviArt inherits Rectangle {
+    in property <string> art;
+    in property <image> face;
+    in property <length> slant;
+    in property <bool> faint;
+    if root.art != "": Image {
         width: parent.width;
         height: parent.height;
-        nav: Control.lib-rows;
-        count: PartyView.rows.length;
-        row-height: Layout.list-row;
-        gap: Layout.list-gap;
-        chosen: self.focused-row;
-        // (A drag on a row takes it into PARTY: the wheel scrolls.)
-        mouse-pan: !root.draggable;
-        for slot in list.shown: RowView {
-            property <int> at: list.first + slot;
-            y: self.at * list.pitch;
-            width: list.row-width;
-            height: list.row-height;
-            row-data: PartyView.rows[self.at];
-            nav-index: self.at;
-            draggable: root.draggable;
-            dx: self.at == PartyView.refused ? shake.dx : 0px;
-        }
+        source: PartyView.portrait(root.art, self.width, self.height, root.slant, 0px, root.faint, PartyView.pixels);
+    }
+
+    if root.art == "": Face {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: parent.width >= 96px ? 96px : parent.width >= 56px ? 64px : 32px;
+        height: self.width / 2;
+        source: root.face;
+        opacity: root.faint ? 0.45 : 1;
     }
 }
 
-// A partner's head as a slot shows it (the one dragged, under the pointer, too): its face, its name (as the program
-// rows' names are) with its version's mark after it (a square of its color where the two don't fit), and its gauge in a
-// column of its own, at the same place for each partner whatever its size: ten slots, then its used and total, as wide
-// as "10/10". (Its HP is the strip's.)
-component HeadLine inherits Rectangle {
-    in property <PartySlot> slot;
-    Face {
-        x: 8px;
-        y: (root.height - 16px) / 2;
-        width: 32px;
-        height: 16px;
-        source: root.slot.face;
-    }
-
-    property <length> name-room: max(0px, gauge.x - 16px - name.x);
-    name := Text {
-        x: 8px + 32px + 8px;
-        width: max(0px, root.name-room - (version.width > 0 ? version.width + 6px : 0px));
-        text: root.slot.name;
-        color: root.slot.bad ? Skin.bad : Skin.text;
-        font-family: Skin.body;
-        font-size: Layout.row-name-size;
-        font-weight: Layout.row-name-weight;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-
-    version := VersionMark {
-        x: name.x + min(name.width, name.preferred-width) + 6px;
-        y: (root.height - self.height) / 2;
-        tag: root.slot.version;
-        short: name.preferred-width + 6px + self.natural-width > root.name-room;
-    }
-
-    gauge := Blocks {
-        x: used.x - 8px - 10 * 12px;
-        y: (root.height - self.height) / 2;
-        count: root.slot.gauge;
-        filled: root.slot.used;
-        tones: root.slot.tones;
-        runs: root.slot.runs;
-        size: 12px;
-    }
-
-    used := Text {
-        x: root.width - 8px - self.width;
-        width: 44px;
-        text: root.slot.used + "/" + root.slot.gauge;
-        color: root.slot.used > root.slot.gauge ? Skin.bad : Skin.muted;
-        font-family: Skin.mono;
-        font-size: 12px;
-        font-weight: 600;
-        horizontal-alignment: right;
-        vertical-alignment: center;
-    }
-}
-
-// A slot of PARTY's list: a head (raised: a level above its programs), a program a level in, an Empty (Patch cards'
-// Empty's look) where a partner's list or a place of the party has none. Marked (`chosen`) as a list's chosen row is;
-// shifted (`dy`) while another is dragged, gone while it is the one dragged. Its touch stays where it is: the cursor
-// comes to it, a drag takes it (a head or a program), a right click takes it out.
-component SlotView inherits Rectangle {
-    in property <PartySlot> slot;
-    in property <int> nav-index;
-    in property <bool> chosen;
-    in property <length> dy;
-    in property <bool> gone;
-    property <bool> head: root.slot.kind == PartySlotKind.head || root.slot.kind == PartySlotKind.open;
-    // (A program's level: in from the heads by this much.)
-    property <length> level: 16px;
+// A program of a partner's: its color, its name, its slots.
+component ProgramLine inherits Rectangle {
+    in property <PartyRow> row-data;
+    in property <string> why;
+    property <bool> wrong: root.why != "" || root.row-data.bad;
+    background: Skin.shade;
     Rectangle {
-        y: root.dy;
-        opacity: root.gone ? 0 : 1;
-        animate y {
-            duration: Drag.on ? Skin.quick : 0ms;
-            easing: ease-out;
-        }
-        Rectangle {
-            background: root.head ? Skin.raised : transparent;
-        }
-
-        Rectangle {
-            background: root.chosen ? @linear-gradient(90deg, Skin.tint 0%, Skin.clear 85%) : touch.has-hover && !Drag.on ? @linear-gradient(90deg, Skin.tint-hover 0%, Skin.clear 85%) : transparent;
-        }
-
-        Rectangle {
-            x: 0;
-            width: 2px;
-            background: root.chosen ? Skin.cursor : transparent;
-        }
-
-        if root.slot.kind == PartySlotKind.head: HeadLine {
-            slot: root.slot;
-        }
-
-        if root.slot.kind == PartySlotKind.program: ProgramLine {
-            x: root.level;
-            width: parent.width - self.x;
-            row-data: root.slot.row;
-        }
-
-        // (Empty: a place of the party's, at a head's name; a partner list's end, at a program's.)
-        if root.slot.kind == PartySlotKind.open || root.slot.kind == PartySlotKind.end: Text {
-            x: root.slot.kind == PartySlotKind.open ? 8px + 32px + 8px : root.level + 8px + max(1, PartyView.most-blocks) * 10px + 8px;
-            text: Words.empty;
-            color: Skin.dim;
-            font-family: Skin.body;
-            font-size: Layout.row-name-size;
-            font-weight: 400;
-            vertical-alignment: center;
-        }
+        x: 0;
+        width: 4px;
+        background: root.row-data.tone;
     }
 
-    touch := RowTouch {
-        nav: Control.slots;
-        nav-index: root.nav-index;
-        removable: root.slot.kind == PartySlotKind.head || root.slot.kind == PartySlotKind.program;
-        drag: root.slot.kind == PartySlotKind.head || root.slot.kind == PartySlotKind.program ? Control.slots : Control.none;
-        describes: true;
+    Name {
+        x: 14px;
+        width: max(0px, end.x - self.x - 6px);
+        text: root.row-data.name;
+        size: 13px;
+        color: root.wrong ? Skin.bad : Skin.text;
+    }
+
+    end := Name {
+        x: parent.width - self.width - 10px;
+        width: min(self.natural + 2px, parent.width * 0.5);
+        text: root.why != "" ? root.why : root.row-data.note != "" ? root.row-data.note : Words.blocks-word(root.row-data.blocks);
+        size: 12px;
+        color: root.wrong ? Skin.bad : Skin.muted;
+        font-weight: 500;
     }
 }
 
-export component PartyTab inherits Rectangle {
-    property <bool> phone: Skin.upright;
-    // (No strip, and PARTY's head a phone's: upright, or sideways with the library beside it.)
-    property <bool> bare: Skin.handheld;
-    property <length> top: -4px;
-    property <length> strip: root.bare ? 0px : 104px;
-    // The strip is over the library alone, and what is beside it has the page's whole height. Its description takes two
-    // lines, and a refusal is in that one's place.
-    property <length> strip-x: root.pane-width + 24px;
-    property <length> name-y: root.top + 10px;
-    property <bool> refused: PartyView.detail.problem != "" || PartyView.detail.fault != "";
-    property <[string]> stat-labels: [Words.hp, Words.attack];
-    // PARTY at the left (on a phone, the tab's width), the library at the right: as the Patch cards tab's panes, the
-    // strip and the two panes and their gaps the page's whole height;
-    // the slots a list in PARTY, which scrolls in it.
-    property <length> library-y: root.bare ? 0px : root.top + root.strip + 12px;
-    property <length> pane-y: root.bare ? root.library-y : root.top;
-    property <length> pane-width: root.phone ? root.width : Held.sideways ? (root.width - 12px) / 2 + 24px : root.width < 1100px ? min(560px, root.width / 2) : 560px;
-    property <length> pane-height: root.phone ? root.height - 12px - 44px : root.height - root.pane-y;
-    property <length> head: root.bare ? 64px : 44px;
-    property <length> pitch: Layout.list-row + Layout.list-gap;
-    // A drag in PARTY's slots (a slot of its own, `slots-on`; a library's row, `slots-filling`): where it would land
-    // (`Drag.to`); a program among the programs, the slots from there on shifting to leave a gap; a navi or a head onto
-    // a head (`Drag.swap`), that head outlined, none shifting.
-    property <bool> slots-on: Drag.on && Drag.list == Control.slots;
-    property <bool> slots-filling: Drag.on && Drag.list == Control.lib-rows;
-    property <int> slots-to: (root.slots-on || root.slots-filling) && Drag.into == Control.slots ? Drag.to : -1;
-    pure function shown(i: int) -> int {
-        return root.slots-to < 0 || Drag.swap ? i : root.slots-filling ? (i >= root.slots-to ? i + 1 : i) : i == Drag.from ? root.slots-to : (Drag.from < i && i <= root.slots-to) ? i - 1 : (root.slots-to <= i && i < Drag.from) ? i + 1 : i;
+component PartnerLook inherits Rectangle {
+    in property <PartnerCard> card;
+    in property <length> top;
+    in property <length> art;
+    property <PartySlot> slot: PartyView.slots[root.card.slot];
+    property <bool> marked: PartyView.places[PartyView.slot].card == PartyView.places[root.card.slot].card;
+    property <length> left: root.card.there ? root.art + 12px : 16px;
+    property <length> cell: min(14px, (self.width - self.left - 58px) / max(1, root.slot.gauge) - 2px);
+    Cut {
+        cut: 9px;
+        background: Skin.shade;
+        line: root.marked ? Skin.cursor : Skin.line;
     }
 
-    // ---- The strip: the program or the navi under the cursor, as the Folder tab's lays a chip out.
-    PanelBack {
-        x: root.strip-x;
-        y: root.top;
-        width: parent.width - self.x;
-        height: root.strip;
-        visible: !root.bare;
+    if root.card.there: NaviArt {
+        x: 1px;
+        y: 1px;
+        width: root.art;
+        height: (root.card.art != "" ? parent.height : root.top) - 2px;
+        art: root.card.art;
+        face: root.slot.face;
+        slant: 24px;
     }
 
-    Face {
-        x: root.strip-x + 18px;
-        y: root.top + 20px;
-        width: 84px;
-        height: 42px;
-        visible: !root.bare && PartyView.detail.there && PartyView.detail.blocks == 0;
-        source: PartyView.detail.face;
+    if !root.card.there: Name {
+        x: root.left;
+        width: parent.width - 2 * self.x;
+        text: Words.empty;
+        size: 16px;
+        color: Skin.dim;
     }
 
-    // (As large as the face's box takes the most a program fills: 14 a block, or less.)
-    Blocks {
-        x: root.strip-x + 18px;
-        y: root.top + 22px;
-        visible: !root.bare && PartyView.detail.blocks > 0;
-        count: PartyView.detail.blocks;
-        filled: PartyView.detail.blocks;
-        tone: PartyView.detail.tone;
-        size: min(14px, floor(84px / max(1, PartyView.most-blocks) / 1px) * 1px);
-    }
-
-    HorizontalLayout {
-        x: root.strip-x + 120px;
-        y: root.name-y;
-        width: max(0px, root.width - self.x - 16px);
-        height: 20px;
-        visible: !root.bare;
-        spacing: 6px;
-        alignment: start;
-        Text {
-            text: PartyView.detail.name;
-            color: Skin.text;
-            font-family: Skin.body;
-            font-size: 16px;
-            font-weight: 700;
-            vertical-alignment: center;
-            overflow: elide;
+    if root.card.there: Rectangle {
+        x: root.left;
+        y: 0;
+        width: parent.width - self.x - 10px;
+        height: root.top;
+        name := Name {
+            x: 0;
+            y: 8px;
+            width: min(self.natural + 2px, parent.width - 20px - (root.slot.version.text != "" ? 16px : 0px));
+            height: 26px;
+            text: root.slot.name;
+            size: Skin.handheld ? 17px : 20px;
+            color: root.slot.bad ? Skin.bad : Skin.text;
+            font-weight: Skin.display-bold;
         }
 
-        VersionMark {
-            y: 2px;
-            tag: PartyView.detail.version;
-        }
-    }
-
-    // (Why what was asked of what it describes wasn't done: the strip's refusal; else what the rules have against
-    // it.)
-    Refusal {
-        x: root.strip-x + 120px;
-        y: root.name-y + 24px;
-        width: root.width - self.x - 16px;
-        visible: !root.bare;
-        text: PartyView.detail.problem;
-        problem: PartyView.detail.fault;
-
-        Rectangle { }  // (Copied in.)
-    }
-
-    Text {
-        x: root.strip-x + 120px;
-        y: root.name-y + 24px;
-        width: root.width - self.x - 16px;
-        height: 36px;
-        visible: !root.bare && PartyView.detail.stats.length == 0 && !root.refused;
-        text: Words.join(PartyView.detail.description);
-        color: Skin.muted;
-        font-family: Skin.body;
-        font-size: 13px;
-        vertical-alignment: center;
-        wrap: TextWrap.word-wrap;
-        overflow: elide;
-    }
-
-    // (A navi's stats in the description's place, each its label, its value and what was added; its element last, its
-    // icon the value.)
-    HorizontalLayout {
-        x: root.strip-x + 120px;
-        y: root.name-y + 24px;
-        width: root.width - root.strip-x - 136px;
-        height: 18px;
-        visible: !root.bare && !root.refused;
-        spacing: 18px;
-        alignment: start;
-        for stat[i] in PartyView.detail.stats: HorizontalLayout {
-            spacing: 6px;
-            Text {
-                text: stat.label != "" ? stat.label : i < root.stat-labels.length ? root.stat-labels[i] : "";
-                color: Skin.muted;
-                font-family: Skin.body;
-                font-size: 13px;
-                vertical-alignment: center;
-            }
-
-            Text {
-                text: stat.value;
-                color: Skin.text;
-                font-family: Skin.mono;
-                font-size: 13px;
-                font-weight: 700;
-                vertical-alignment: center;
-            }
-
-            if stat.added != "": Text {
-                text: stat.added;
-                color: Skin.cursor;
-                font-family: Skin.mono;
-                font-size: 11px;
-                font-weight: 500;
-                vertical-alignment: center;
-            }
+        Rectangle {
+            x: name.width + 7px;
+            y: 18px;
+            width: 7px;
+            height: 7px;
+            visible: root.slot.version.text != "";
+            background: root.slot.version.tone;
         }
 
-        if PartyView.detail.element.width > 0: HorizontalLayout {
-            spacing: 6px;
-            Text {
-                text: Words.element;
-                color: Skin.muted;
-                font-family: Skin.body;
-                font-size: 13px;
-                vertical-alignment: center;
-            }
+        ElementIcon {
+            x: parent.width - self.width;
+            y: 13px;
+            width: 16px;
+            height: 16px;
+            source: root.card.element;
+        }
 
-            Rectangle {
-                width: 16px;
-                ElementIcon {
-                    y: (parent.height - self.height) / 2;
-                    width: 16px;
-                    height: 16px;
-                    source: PartyView.detail.element;
+        HorizontalLayout {
+            x: 0;
+            y: 35px;
+            width: self.preferred-width;
+            height: 18px;
+            spacing: Skin.upright ? 6px : Skin.handheld ? 8px : 12px;
+            alignment: start;
+            for stat[i] in root.card.stats: HorizontalLayout {
+                spacing: 4px;
+                Text {
+                    text: stat.label != "" ? stat.label : i == 0 ? Words.hp : Words.attack;
+                    color: Skin.muted;
+                    font-family: Skin.display;
+                    font-size: Skin.upright ? 10px : Skin.handheld ? 11px : 12px;
+                    vertical-alignment: center;
+                }
+
+                Number {
+                    text: stat.value;
+                    color: stat.added != "" ? Skin.cursor : Skin.text;
                 }
             }
         }
-    }
 
-    // (A program's facts: its slots, its kind, whether it fits.)
-    HorizontalLayout {
-        x: root.strip-x + 120px;
-        y: root.name-y + 66px;
-        width: root.width - root.strip-x - 136px;
-        height: 16px;
-        visible: !root.bare;
-        spacing: 16px;
-        alignment: start;
-        for fact in PartyView.detail.facts: Text {
-            text: fact;
-            color: Skin.muted;
-            font-family: Skin.body;
+        Slots {
+            x: 0;
+            y: 60px;
+            count: root.slot.gauge;
+            filled: min(root.slot.gauge, root.slot.used);
+            tones: root.slot.tones;
+            runs: root.slot.runs;
+            size: root.cell;
+            moves: true;
+        }
+
+        Number {
+            x: parent.width - self.width;
+            y: 60px + (root.cell - self.height) / 2;
+            width: self.preferred-width;
+            height: 16px;
+            text: root.slot.used + "/" + root.slot.gauge;
+            color: root.slot.used > root.slot.gauge ? Skin.bad : Skin.muted;
             font-size: 12px;
-            vertical-alignment: center;
         }
     }
+}
 
-    // ---- PARTY, framed: its title, its counts and CLEAR in its head (on a phone, a box of them); its slots.
+component PartyPane inherits Rectangle {
+    property <length> pad: Skin.upright ? 0px : 12px;
+    property <length> head: Skin.upright ? 32px : 40px;
+    property <length> top: 84px;
+    property <length> foot: 8px;
+    property <length> gap: 10px;
+    property <length> pitch: (Skin.handheld ? 38px : 32px) + 4px;
+    property <length> room: page.view-width - (Skin.upright ? 0px : 2px);
+    // (A game with no art of its navis has their faces there.)
+    property <bool> faces: PartyView.cards.length > 0 && PartyView.cards[0].there && PartyView.cards[0].art == "";
+    property <length> art: root.faces ? 88px : floor(root.room * (Skin.upright ? 0.28 : Skin.handheld ? 0.32 : 0.36) / 1px) * 1px;
+    property <int> last: PartyView.cards.length - 1;
+    pure function card-y(card: int) -> length {
+        return card * (root.top + root.foot + root.gap) + PartyView.cards[card].over * root.pitch;
+    }
+    pure function card-height(card: int) -> length {
+        return root.top + root.foot + PartyView.cards[card].lines * root.pitch;
+    }
+    // Where slot `slot`'s line begins.
+    pure function line-y(slot: int) -> length {
+        return root.card-y(PartyView.places[slot].card) + root.top + PartyView.places[slot].line * root.pitch;
+    }
     PanelBack {
-        x: 0;
-        y: root.pane-y;
-        width: root.pane-width;
-        height: root.pane-height;
+        visible: !Skin.upright;
+        accent: true;
     }
 
-    Label {
-        x: 12px;
-        y: root.pane-y;
-        width: max(0px, partners-count.x - 12px - self.x);
-        height: root.bare ? 32px : root.head;
+    title := Label {
+        x: root.pad;
+        y: Skin.upright ? 2px : 9px;
+        width: self.preferred-width;
+        height: 20px;
         text: Skin.upper(Words.party);
         color: PartyView.in-library ? Skin.muted : Skin.cursor;
     }
 
-    partners-count := CountBox {
-        x: (PartyView.has-changes ? changes-count.x - 16px : clear.x + clear.pad - 12px) - self.width;
-        y: root.pane-y + (root.bare ? 8px : 14px);
-        label: Words.partners;
-        value: PartyView.partners;
-        suffix: "/\{PartyView.room}";
-        value-width: 32px;
+    ProblemNote {
+        x: title.x + title.width + 10px;
+        y: title.y + 2px;
+        width: max(0px, clear.x - self.x - 4px);
+        text: PartyView.fault != "" ? PartyView.fault : PartyView.problems;
     }
 
-    changes-count := CountBox {
-        x: clear.x + clear.pad - 12px - self.width;
-        y: partners-count.y;
-        visible: PartyView.has-changes;
-        label: Words.navi-changes;
-        value: PartyView.changes;
-        value-width: 16px;
-    }
-
-    // CLEAR: every partner taken out, its programs with it, asked first; dim where
-    // there is none. At the head's right end, after the counts.
     clear := WordButton {
-        x: root.pane-width - 12px + self.pad - self.width;
-        y: partners-count.y - 2px;
+        x: parent.width - root.pad + self.pad - self.width;
+        y: title.y + 1px;
         nav: Control.clear;
         text: Skin.upper(Words.clear);
         enabled: PartyView.partners > 0;
     }
 
-    // (What the game's rules have against the party: a phone's line under its counts.)
-    ProblemNote {
-        x: 12px;
-        y: root.pane-y + 36px;
-        width: root.pane-width - 24px;
-        visible: root.bare;
-        text: PartyView.problems;
-    }
-
-    slots := ListView {
-        x: 4px;
-        y: root.pane-y + root.head;
-        width: root.pane-width - 8px;
-        height: root.pane-height - root.head - 4px;
+    page := ScrollPage {
+        x: root.pad;
+        y: root.head;
+        width: parent.width - root.pad;
+        height: parent.height - self.y - (Skin.upright ? 0px : 8px);
         nav: Control.slots;
-        count: PartyView.slots.length;
-        row-height: Layout.list-row;
-        gap: Layout.list-gap;
-        // (A drag on a slot moves it: the wheel scrolls.)
+        content-height: root.last < 0 ? 0px : root.card-y(root.last) + root.card-height(root.last);
         mouse-pan: false;
-        for at in slots.shown: SlotView {
-            property <int> index: slots.first + at;
-            y: self.index * slots.pitch;
-            width: slots.row-width;
-            height: slots.row-height;
-            slot: PartyView.slots[self.index];
-            nav-index: self.index;
-            chosen: self.index == PartyView.slot;
-            dy: (root.shown(self.index) - self.index) * slots.pitch;
-            gone: root.slots-on && self.index == Drag.from && !Drag.removing;
-        }
-    }
-
-    // (Where what is dragged would land: a gap among the programs, the slots from there on shifted; the head it
-    // would go in or trade places with, outlined.)
-    DropGap {
-        x: slots.x;
-        y: slots.y + root.slots-to * slots.pitch - slots.scroll;
-        width: slots.row-width;
-        height: Layout.list-row;
-        visible: root.slots-to >= 0 && (root.slots-filling || Drag.swap);
-
-        Rectangle { }  // (Copied in.)
-    }
-
-    // ---- The library of what the slot takes, open beside it (a phone's, a sheet a button opens); what is dragged
-    // from PARTY over it is taken out, let go there.
-    if !root.phone: Rectangle {
-        x: root.pane-width + (Held.sideways ? 12px : 24px);
-        y: root.library-y;
-        width: root.width - self.x;
-        height: root.pane-y + root.pane-height - self.y;
-        // (Its title, the search, the sort and its direction, as the other tabs' libraries have them: LIBRARY,
-        // whichever it lists. Its search's placeholder says what it lists.)
-        LibraryHead {
+        // (By their numbers: a new list of them would make them anew, and their gauges wouldn't move.)
+        for i in PartyView.cards.length: PartnerLook {
+            property <PartnerCard> partner: PartyView.cards[i];
             x: 0;
-            y: 0;
-            width: parent.width;
-            in-library: PartyView.in-library;
-            search: PartyView.search;
-            placeholder: PartyView.navis-shown ? Words.search-navis : Words.search-programs;
-            sort: (PartyView.navis-shown ? Words.party-navi-sorts : Words.party-program-sorts)[PartyView.sort];
-            descending: PartyView.descending;
+            y: root.card-y(i);
+            width: root.room;
+            height: root.card-height(i);
+            card: self.partner;
+            top: root.top;
+            art: root.art;
+            opacity: Moved.slot && Drag.from == self.partner.slot ? 0.4 : 1;
         }
 
-        library := RowsList {
-            x: 4px;
-            y: 52px;
-            width: parent.width - self.x;
-            height: parent.height - self.y;
-            draggable: true;
+        for slot[i] in PartyView.slots: Rectangle {
+            property <PartyPlace> place: PartyView.places[i];
+            property <bool> line: self.place.line >= 0;
+            property <bool> holds: slot.kind == PartySlotKind.head || slot.kind == PartySlotKind.program;
+            x: self.line ? root.art + 12px : 0px;
+            y: self.line ? root.line-y(i) : root.card-y(self.place.card);
+            width: root.room - self.x - (self.line ? 10px : 0px);
+            height: self.line ? root.pitch - 4px : root.top - 4px;
+            if slot.kind == PartySlotKind.program: ProgramLine {
+                row-data: slot.row;
+                opacity: Moved.slot && Drag.from == i ? 0.4 : 1;
+            }
+            if slot.kind == PartySlotKind.end: Rectangle {
+                border-width: 1px;
+                border-color: Skin.line;
+                Name {
+                    x: 14px;
+                    width: parent.width - 28px;
+                    text: Words.empty;
+                    size: 13px;
+                    color: Skin.dim;
+                    font-weight: 500;
+                }
+            }
+            Rectangle {
+                visible: parent.line && ((touch.has-hover && !Drag.on) || i == PartyView.slot);
+                background: i == PartyView.slot ? @linear-gradient(90deg, Skin.tint 0%, transparent 85%) : @linear-gradient(90deg, Skin.tint-hover 0%, transparent 85%);
+            }
+
+            touch := Focusable {
+                nav: Control.slots;
+                nav-index: i;
+                removable: parent.holds;
+                drag: parent.holds ? Control.slots : Control.none;
+                describes: true;
+            }
         }
 
-        RemoveTarget {
-            x: -8px;
-            y: library.y - 8px;
-            width: parent.width + 8px;
-            height: library.height + 16px;
-            shown: Drag.on && Drag.removing;
-            text: Skin.upper(Words.drop-to-remove);
+        // Where what is dragged would go: the card a navi would, or a line between two programs.
+        if Moved.to >= 0 && Drag.swap: Rectangle {
+            property <int> card: PartyView.places[Moved.to].card;
+            x: 0;
+            y: root.card-y(self.card);
+            width: root.room;
+            height: root.card-height(self.card);
+            background: Skin.tint;
+            border-width: 2px;
+            border-color: PartyView.drag-why != "" ? Skin.bad : Skin.cursor;
+        }
 
-            Rectangle { }  // (Copied in.)
+        if Moved.before >= 0: Rectangle {
+            property <bool> over: Moved.before < PartyView.places.length && PartyView.places[Moved.before].line >= 0;
+            x: root.art + 12px;
+            y: self.over ? root.line-y(Moved.before) - 3px : root.line-y(max(0, Moved.before - 1)) + root.pitch - 3px;
+            width: root.room - self.x - 10px;
+            height: 2px;
+            background: PartyView.drag-why != "" ? Skin.bad : Skin.cursor;
         }
     }
 
-    Button {
-        x: 0;
-        y: root.pane-y + root.pane-height + 12px;
-        width: root.width;
-        visible: root.phone;
-        nav: root.phone ? Control.library : Control.none;
-        text: Skin.upper(Words.library);
-    }
-
-    // (What is dragged, under the pointer: raised, a line in the cursor's color, in the error color over the
-    // library, where let go it is taken out; a library's row faint until it is over PARTY's slots, held at most half
-    // its width from where it was pressed, as the Patch cards tab's.)
-    lifted := Rectangle {
+    // What is dragged, under the pointer.
+    if Moved.slot || Moved.program || Moved.navi: lifted := Rectangle {
         property <PartySlot> from: PartyView.slots[max(0, Drag.from)];
-        property <bool> head: root.slots-on && self.from.kind == PartySlotKind.head;
-        property <PartyRow> held: root.slots-filling ? PartyView.rows[max(0, Drag.from)] : self.from.row;
-        x: Drag.x - root.absolute-position.x - (root.slots-filling ? min(Drag.grab-x, self.width / 2) : Drag.grab-x);
-        y: Drag.y - root.absolute-position.y - Drag.grab-y;
-        width: root.pane-width - 8px;
-        height: Layout.list-row;
-        visible: root.slots-filling || root.slots-on;
-        opacity: Drag.removing ? 0.6 : root.slots-filling && root.slots-to < 0 ? 0.7 : 1;
+        property <bool> navi: Moved.navi || (Moved.slot && self.from.kind == PartySlotKind.head);
+        x: Drag.x - root.absolute-position.x - min(Drag.grab-x, self.width / 2);
+        y: Drag.y - root.absolute-position.y - min(Drag.grab-y, self.height / 2);
+        width: self.navi ? 180px : root.room - root.art - 22px;
+        height: root.pitch - 4px;
         background: Skin.raised;
-        border-width: 1px;
-        border-color: Drag.removing ? Skin.bad : Skin.cursor;
-        drop-shadow-blur: 10px;
-        drop-shadow-offset-y: 4px;
-        drop-shadow-color: #00000090;
-        if lifted.head: HeadLine {
-            slot: lifted.from;
+        opacity: Drag.removing || (!Moved.slot && Moved.to < 0) ? 0.7 : 1;
+        if lifted.navi: Name {
+            x: 12px;
+            width: parent.width - 24px;
+            text: PartyView.drag-why != "" ? PartyView.drag-why : Moved.navi ? PartyView.navis[Drag.from].name : lifted.from.name;
+            size: 14px;
+            color: PartyView.drag-why != "" ? Skin.bad : Skin.text;
         }
-        // (Why it can't go in where it is.)
-        if !lifted.head: ProgramLine {
-            row-data: { name: lifted.held.name, note: lifted.held.note, why: PartyView.drag-why, blocks: lifted.held.blocks, tone: lifted.held.tone, bad: lifted.held.bad, face: lifted.held.face, version: lifted.held.version };
+        if !lifted.navi: ProgramLine {
+            row-data: Moved.program ? PartyView.rows[Drag.from] : lifted.from.row;
+            why: PartyView.drag-why;
+        }
+        Rectangle {
+            border-width: 1px;
+            border-color: Drag.removing || PartyView.drag-why != "" ? Skin.bad : Skin.cursor;
         }
     }
 }
 
-// What the Party tab opens over the window: on a phone, the slot's library as a sheet from the bottom. Its controls'
-// names begin with `lib.`: while it is open the keys reach nothing else.
-export component PartyOverlay inherits Rectangle {
-    property <length> sheet-height: min(self.height - 72px, 660px);
-    arrive := Tween { }
+component FaceView inherits Rectangle {
+    in property <PartyFace> navi;
+    in property <int> nav-index;
+    property <bool> away: root.navi.why != "" && !root.navi.chosen;
+    background: Skin.shade;
+    NaviArt {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        art: root.navi.art;
+        face: root.navi.face;
+        faint: root.away;
+    }
 
     Rectangle {
+        border-width: root.navi.chosen ? 2px : 1px;
+        border-color: root.navi.chosen ? Skin.cursor : Skin.line;
+    }
+
+    Rectangle {
+        x: parent.width - 10px;
+        y: 3px;
+        width: 7px;
+        height: 7px;
+        visible: root.navi.version.text != "";
+        background: root.navi.version.tone;
+    }
+
+    touch := Focusable {
+        nav: Control.lib-navis;
+        nav-index: root.nav-index;
+        drag: Skin.upright ? Control.none : Control.lib-navis;
+        describes: true;
+    }
+}
+
+// A program's card: its color down its left edge, its name, what it does, its slots, and why it can't go in.
+component ProgramCard inherits Rectangle {
+    in property <PartyRow> row-data;
+    in property <[string]> effects;
+    in property <bool> away;
+    in property <bool> hover;
+    Cut {
+        cut: 9px;
         background: Skin.shade;
-        opacity: arrive.t;
-        TouchArea {
-            clicked => {
-                Nav.activate(Control.lib-close, 0);
-            }
-        }
     }
 
     Rectangle {
         x: 0;
-        y: parent.height - root.sheet-height + (1 - arrive.t) * 24px;
-        height: root.sheet-height;
-        opacity: arrive.t;
-        background: Skin.panel;
-        TouchArea { }
+        width: 4px;
+        height: parent.height;
+        background: root.row-data.tone;
+        opacity: root.away ? 0.45 : 1;
+    }
 
-        Rectangle {
-            y: 0;
-            height: 1px;
-            background: Skin.line;
+    Name {
+        x: 14px;
+        y: 7px;
+        width: parent.width - 24px;
+        height: 20px;
+        text: root.row-data.name;
+        size: 14px;
+        color: root.away ? Skin.dim : Skin.text;
+    }
+
+    Text {
+        x: 14px;
+        y: 28px;
+        width: parent.width - 24px;
+        height: 37px;
+        text: Words.join(root.effects);
+        color: root.away ? Skin.dim : Skin.muted;
+        font-family: Skin.body;
+        font-size: 12px;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+
+    Slots {
+        x: 14px;
+        y: parent.height - self.height - 11px;
+        count: root.row-data.blocks;
+        tone: root.row-data.tone;
+        size: root.row-data.blocks > 6 ? 8px : 10px;
+        opacity: root.away ? 0.45 : 1;
+    }
+
+    Name {
+        x: parent.width - self.width - 12px;
+        y: parent.height - 24px;
+        width: min(self.natural + 2px, parent.width - 24px - root.row-data.blocks * (root.row-data.blocks > 6 ? 10px : 12px));
+        height: 16px;
+        text: root.row-data.why;
+        size: 12px;
+        color: Skin.bad;
+    }
+
+    Cut {
+        cut: 9px;
+        background: Skin.text.with-alpha(0.1);
+        line: transparent;
+        visible: root.hover;
+    }
+}
+
+component PartyLibrary inherits Rectangle {
+    property <length> room: self.width - 12px;
+    property <int> across: max(1, floor((root.room + 6px) / (46px + 6px)));
+    property <length> face: min(64px, floor((root.room + 6px) / min(root.across, max(1, PartyView.navis.length)) / 1px) * 1px - 6px);
+    property <length> faces: ceil(PartyView.navis.length / root.across) * (root.face + 6px) - 6px;
+    property <length> programs-y: 24px + root.faces + 14px;
+    property <int> columns: max(1, floor((root.room + 8px) / ((Skin.handheld ? 150px : 200px) + 8px)));
+    property <length> card-width: floor((root.room + 8px) / root.columns / 1px) * 1px - 8px;
+    property <length> card-height: 92px;
+    property <int> count: PartyView.rows.length;
+    property <PartyFace> on: PartyView.navis[max(0, PartyView.on)];
+    shake := Shake {
+        seq: PartyView.refused-seq;
+    }
+
+    Label {
+        x: 0;
+        y: 0;
+        width: self.preferred-width;
+        height: 16px;
+        text: Skin.upper(Words.partner);
+        color: Colors.code;
+    }
+
+    Name {
+        x: parent.width - 12px - self.width;
+        y: 0;
+        width: min(self.natural + 2px, parent.width * 0.7);
+        height: 16px;
+        visible: PartyView.on >= 0;
+        text: root.on.name + (root.on.why != "" ? " · " + root.on.why : "");
+        size: 13px;
+        color: root.on.why != "" ? Skin.bad : Skin.text;
+    }
+
+    for navi[i] in PartyView.navis: FaceView {
+        x: mod(i, root.across) * (root.face + 6px);
+        y: 24px + floor(i / root.across) * (root.face + 6px);
+        width: root.face;
+        height: root.face;
+        navi: navi;
+        nav-index: i;
+    }
+
+    Label {
+        x: 0;
+        y: root.programs-y;
+        width: max(0px, free.x - 8px);
+        height: 16px;
+        text: Skin.upper(Words.programs-for(PartyView.whose));
+        color: Colors.code;
+    }
+
+    free := Name {
+        x: parent.width - 12px - self.width;
+        y: root.programs-y;
+        width: min(self.natural + 2px, parent.width * 0.4);
+        height: 16px;
+        visible: PartyView.whose != "";
+        text: Words.free-word(PartyView.free);
+        size: 13px;
+        color: Skin.muted;
+    }
+
+    LibraryLine {
+        x: 0;
+        y: root.programs-y + 24px;
+        width: parent.width;
+        search: PartyView.search;
+        placeholder: Words.search-programs;
+        sort: Words.party-program-sorts[PartyView.sort];
+        descending: PartyView.descending;
+    }
+
+    GridView {
+        x: 0;
+        y: root.programs-y + 70px;
+        width: parent.width;
+        height: max(0px, parent.height - self.y);
+        nav: Control.lib-rows;
+        count: root.count;
+        columns: root.columns;
+        starts: [0];
+        cell-width: root.card-width;
+        cell-height: root.card-height;
+        content-height: ceil(root.count / root.columns) * (root.card-height + 8px) - 8px;
+        mouse-pan: Skin.upright;
+        for program[i] in PartyView.rows: Rectangle {
+            x: mod(i, root.columns) * (root.card-width + 8px);
+            y: floor(i / root.columns) * (root.card-height + 8px);
+            width: root.card-width;
+            height: root.card-height;
+            ProgramCard {
+                x: i == PartyView.refused ? shake.dx : 0px;
+                width: parent.width;
+                row-data: program;
+                effects: program.effects;
+                away: program.why != "" || PartyView.whose == "";
+                hover: touch.has-hover;
+            }
+
+            touch := RowTouch {
+                nav: Control.lib-rows;
+                nav-index: i;
+                drag: Skin.upright ? Control.none : Control.lib-rows;
+                describes: true;
+            }
         }
+    }
+}
 
-        Label {
-            x: 16px;
-            y: 12px;
-            width: parent.width / 2 - 16px;
-            height: 28px;
-            text: Skin.upper(Words.library);
-            color: Skin.cursor;
-        }
+export component PartyTab inherits Rectangle {
+    property <length> left: Skin.upright ? self.width : Held.sideways ? floor(self.width * 0.5 / 1px) * 1px : clamp(self.width * 0.41, 400px, 520px);
+    property <length> gap: Held.sideways ? 12px : 20px;
+    if !Skin.upright: PartyLibrary {
+        x: root.left + root.gap;
+        y: 0;
+        width: parent.width - self.x;
+        height: parent.height;
+    }
 
-        // (The search, the sort and its direction, as the other tabs' sheets have them.)
-        LibraryHead {
-            x: 16px;
-            y: 48px;
-            width: parent.width - 32px;
-            in-library: true;
-            search: PartyView.search;
-            placeholder: PartyView.navis-shown ? Words.search-navis : Words.search-programs;
-            sort: (PartyView.navis-shown ? Words.party-navi-sorts : Words.party-program-sorts)[PartyView.sort];
-            descending: PartyView.descending;
-        }
+    if !Skin.upright: RemoveTarget {
+        x: root.left + root.gap - 6px;
+        y: -6px;
+        width: parent.width - self.x;
+        height: parent.height + 6px;
+        shown: Moved.slot && Drag.removing;
+        text: Skin.upper(Words.drop-to-remove);
+    }
 
-        RowsList {
-            x: 16px;
-            y: 48px + 52px;
-            width: parent.width - 32px;
-            height: parent.height - self.y - 8px;
-            draggable: false;
+    // (Over the library, for what is dragged from it.)
+    PartyPane {
+        x: 0;
+        y: 0;
+        width: root.left;
+        height: parent.height;
+    }
+}
+
+// An upright phone's navis and programs, for the partner tapped.
+export component PartyOverlay inherits Rectangle {
+    Sheet {
+        title: Skin.upper(Words.party);
+        close: Control.lib-close;
+        PartyLibrary {
+            x: 12px;
+            y: 56px;
+            width: parent.width - 20px;
+            height: parent.height - self.y;
         }
     }
 }
