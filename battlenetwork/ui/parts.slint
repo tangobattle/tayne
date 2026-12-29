@@ -90,11 +90,14 @@ export global ChipTone {
     }
 }
 
-// A chip's code: the mono face has its star (any code) up at its capitals' tops, so it is drawn this much of its size
-// lower, at their middle.
+// A chip's code. The numbers' face, Chakra Petch in both apps, has a small star (any code) up at its capitals' tops: it
+// is drawn this many times as large, and this much of that size lower, at their middle.
 export global CodeText {
+    public pure function size(code: string) -> float {
+        return code == "*" ? 1.6 : 1;
+    }
     public pure function drop(code: string) -> float {
-        return code == "*" ? 0.18 : 0;
+        return code == "*" ? 0.23 : 0;
     }
 }
 
@@ -250,7 +253,7 @@ export component ChipRow inherits Rectangle {
         text: root.chip.code;
         color: Colors.code;
         font-family: Skin.mono;
-        font-size: 13px;
+        font-size: 13px * CodeText.size(root.chip.code);
         font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -287,9 +290,10 @@ export component CountBox inherits Rectangle {
     in property <string> label;
     in property <int> value;
     in property <string> suffix;
+    // The room for the value, which is as much as it takes where that is more.
     in property <length> value-width;
     in property <bool> over;
-    width: name.preferred-width + 4px + root.value-width;
+    width: name.preferred-width + 4px + count.width;
     height: 16px;
     name := Text {
         x: 0;
@@ -301,9 +305,9 @@ export component CountBox inherits Rectangle {
         vertical-alignment: center;
     }
 
-    Count {
+    count := Count {
         x: name.preferred-width + 4px;
-        width: root.value-width;
+        width: max(root.value-width, self.preferred-width);
         value: root.value;
         suffix: root.suffix;
         color: root.over ? Skin.bad : Skin.text;
@@ -577,7 +581,7 @@ export component ChipStrip inherits Rectangle {
                 text: root.detail.code;
                 color: Colors.code;
                 font-family: Skin.mono;
-                font-size: 16px;
+                font-size: 16px * CodeText.size(root.detail.code);
                 font-weight: 700;
                 vertical-alignment: center;
             }
@@ -748,7 +752,7 @@ export component ChipLibraryRow inherits Rectangle {
         text: root.line.code;
         color: Colors.code;
         font-family: Skin.mono;
-        font-size: 13px;
+        font-size: 13px * CodeText.size(root.line.code);
         font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
