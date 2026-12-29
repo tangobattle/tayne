@@ -392,6 +392,8 @@ export component Board inherits Rectangle {
     in property <length> cell;
     in property <length> gap: 3px;
     in property <bool> still;
+    // How far the command line goes past its sides (its arrows are there where they have the room).
+    in property <length> arm: 28px;
     property <length> pitch: root.cell + root.gap;
     // The command line's arrows pulse, where the app has things move without end.
     property <float> breath: Skin.idle-motion ? 0.6 + 0.4 * sin(animation-tick() / 900ms * 360deg) : 1;
@@ -423,9 +425,9 @@ export component Board inherits Rectangle {
 
     // The command line: a line over and under its row, over what is placed on it, and an arrow at each end.
     Rectangle {
-        x: -28px;
+        x: -root.arm;
         y: root.command * root.pitch - 4px;
-        width: root.width + 56px;
+        width: root.width + 2 * root.arm;
         height: root.cell + 8px;
         visible: root.command >= 0;
         Rectangle {
@@ -443,12 +445,14 @@ export component Board inherits Rectangle {
         ArrowRight {
             x: 9px;
             y: (parent.height - self.height) / 2;
+            visible: root.arm >= 24px;
             opacity: root.breath;
         }
 
         ArrowLeft {
             x: parent.width - 9px - self.width;
             y: (parent.height - self.height) / 2;
+            visible: root.arm >= 24px;
             opacity: root.breath;
         }
     }
