@@ -380,6 +380,10 @@ export component GridView inherits Rectangle {
     out property <length> view-width: scroller.view-width;
     // How far down what is in view begins, a slide under way with it.
     out property <length> scroll: scroller.scroll - scroller.offset;
+    // Puts it back at its first line, with no slide.
+    public function to-top() {
+        scroller.scroll-to(0px);
+    }
     function tell() {
         Nav.grid(root.nav, root.columns, root.starts, root.heading, root.cell-width, root.cell-width + root.gap);
     }

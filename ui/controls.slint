@@ -225,6 +225,7 @@ export component Stepper inherits Rectangle {
     in property <length> face: 14px;
     in property <int> weight: 700;
     in property <length> tracking;
+    in property <color> tone: Skin.text;
     // Its first value is there at once: it slides only as it changes.
     in property <bool> calm;
     in property <bool> locked;
@@ -328,7 +329,7 @@ export component Stepper inherits Rectangle {
             x: (1 - slide.t) * root.dir * 18px;
             width: parent.width;
             text: root.value;
-            color: root.enabled ? Skin.text : Skin.dim;
+            color: root.enabled ? root.tone : Skin.dim;
             font-family: root.family;
             font-size: root.two-lines ? root.smallest : root.size;
             font-weight: root.weight;
@@ -344,7 +345,7 @@ export component Stepper inherits Rectangle {
             x: -slide.t * root.dir * 18px;
             width: parent.width;
             text: slide.linear < 1 ? root.old : "";
-            color: root.enabled ? Skin.text : Skin.dim;
+            color: root.enabled ? root.tone : Skin.dim;
             font-family: root.family;
             font-size: root.old-two-lines ? root.smallest : root.old-size;
             font-weight: root.weight;

@@ -34,6 +34,40 @@ export struct VersionTag {
     tone: color,
 }
 
+// A version's navis, among a list of them all: its name and color (none: they are under no heading), its first's place
+// among them, and how many it has.
+export struct NaviGroup {
+    head: VersionTag,
+    first: int,
+    count: int,
+}
+
+// A group's heading: its words in its color, and a line to its end.
+export component GroupLine inherits Rectangle {
+    in property <VersionTag> head;
+    height: 18px;
+    words := Text {
+        x: 0;
+        width: self.preferred-width;
+        height: parent.height;
+        text: Skin.upper(root.head.text);
+        color: root.head.tone;
+        font-family: Skin.display;
+        font-size: 12px;
+        font-weight: Skin.display-bold;
+        letter-spacing: 1px;
+        vertical-alignment: center;
+    }
+
+    Rectangle {
+        x: words.width + 10px;
+        y: 9px;
+        width: max(0px, parent.width - self.x);
+        height: 1px;
+        background: Skin.line;
+    }
+}
+
 // The mark of a thing that is one version's own, in a row of the build editor: its version's tag, small (16 tall), the name framed in its
 // color; `short`, where the row has no room for the name, a square of the color alone. No text: no mark, and no
 // room taken. `natural-width` is what the name takes.

@@ -14,7 +14,7 @@ import { ScrollPage } from "@tayne/scroll.slint";
 import { ArrowDown, Cut } from "@tayne/shapes.slint";
 import { Label } from "@tayne/text.slint";
 import { Name, Number, Sheet } from "cards.slint";
-import { AllNone, ElementIcon, Face, Held, StatLine, VersionTag } from "parts.slint";
+import { AllNone, ElementIcon, Face, GroupLine, Held, NaviGroup, StatLine, VersionTag } from "parts.slint";
 
 // One of the game's navis: its name, its face, whether it is the build's, and whether the ruleset the player plays
 // by doesn't allow it.
@@ -87,6 +87,8 @@ export struct NaviFormGroup {
 // What the page shows: the app sets these.
 export global NaviView {
     in property <[NaviCard]> navis;
+    // The same by their versions, in order: every one is in a group.
+    in property <[NaviGroup]> navi-groups;
     // The build's navi: its name, the face its round starts with, its stats then (HP: its label the tab's; a stat of the
     // rules' own with its own; what the build's installed parts added in cyan, as the overview says it), and its
     // element's icon.
@@ -209,7 +211,6 @@ component NaviGrid inherits Rectangle {
     in property <Control> nav: Control.navi;
     in property <int> columns: 4;
     property <length> gap: 8px;
-    property <int> count: NaviView.navis.length;
     property <length> card-width: floor((self.width - 12px + root.gap) / root.columns / 1px) * 1px - root.gap;
     property <length> card-height: (Skin.handheld ? 24px : 30px) + floor(root.card-width * 0.63 / 1px) * 1px;
     ScrollPage {
@@ -218,15 +219,34 @@ component NaviGrid inherits Rectangle {
         width: parent.width;
         height: parent.height;
         nav: root.nav;
-        content-height: ceil(root.count / root.columns) * (root.card-height + root.gap) - root.gap;
-        for navi[i] in NaviView.navis: NaviCardView {
-            x: mod(i, root.columns) * (root.card-width + root.gap);
-            y: floor(i / root.columns) * (root.card-height + root.gap);
-            width: root.card-width;
-            height: root.card-height;
-            navi: navi;
-            nav: root.nav;
-            nav-index: i;
+        content-height: groups.preferred-height;
+        groups := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: root.columns * (root.card-width + root.gap) - root.gap;
+            height: self.preferred-height;
+            spacing: 14px;
+            alignment: start;
+            for group in NaviView.navi-groups: Rectangle {
+                property <length> top: group.head.text != "" ? 26px : 0px;
+                height: self.top + ceil(group.count / root.columns) * (root.card-height + root.gap) - root.gap;
+                if group.head.text != "": GroupLine {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    head: group.head;
+                }
+
+                for i in group.count: NaviCardView {
+                    x: mod(i, root.columns) * (root.card-width + root.gap);
+                    y: parent.top + floor(i / root.columns) * (root.card-height + root.gap);
+                    width: root.card-width;
+                    height: root.card-height;
+                    navi: NaviView.navis[group.first + i];
+                    nav: root.nav;
+                    nav-index: group.first + i;
+                }
+            }
         }
     }
 }

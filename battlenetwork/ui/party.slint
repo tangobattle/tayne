@@ -23,7 +23,7 @@ import { Cut } from "@tayne/shapes.slint";
 import { Label, ProblemNote } from "@tayne/text.slint";
 import { LibraryLine, Name, Number, Sheet } from "cards.slint";
 import { FolderGroup, FolderLine, FolderView, GroupHead, JumpRail } from "folder.slint";
-import { ElementIcon, Face, Held, StatLine, VersionTag } from "parts.slint";
+import { ElementIcon, Face, GroupLine, Held, NaviGroup, StatLine, VersionTag } from "parts.slint";
 
 // A program, the library's or a partner's: its name, a note beside it (a partner's held back by the build's ruleset:
 // "Not allowed") or why it can't go in (`why`), the slots it fills, in its color, and what it does. `bad`: a problem is
@@ -130,6 +130,8 @@ export global PartyView {
     in property <[PartyPlace]> places;
     // The navis there are, and the one under the cursor or the pointer among them (-1: none).
     in property <[PartyFace]> navis;
+    // The same by their versions, in order: every one is in a group.
+    in property <[NaviGroup]> navi-groups;
     in property <int> on: -1;
     // The marked partner's name.
     in property <string> whose;
@@ -647,10 +649,9 @@ component PartyLibrary inherits Rectangle {
     property <length> heading: PartyView.headed ? 30px : 0px;
     property <[FolderLine]> lines: PartyView.headed ? FolderView.lines(root.columns, PartyView.starts, root.count) : [];
     property <int> line-count: PartyView.headed ? root.lines.length : ceil(root.count / root.columns);
-    property <int> across: max(1, floor((root.width - 12px + 6px) / (46px + 6px)));
-    property <length> face: min(64px, floor((root.width - 12px + 6px) / min(root.across, max(1, PartyView.navis.length)) / 1px) * 1px - 6px);
-    property <length> faces: ceil(PartyView.navis.length / root.across) * (root.face + 6px) - 6px;
-    property <length> programs-y: 24px + root.faces + 14px;
+    property <int> across: max(1, floor((root.width - 12px + 6px) / (root.face + 6px)));
+    property <length> face: 52px;
+    property <length> programs-y: 24px + faces.preferred-height + 14px;
     property <int> columns: max(1, floor((root.room + 8px) / ((Skin.handheld ? 150px : 200px) + 8px)));
     property <length> card-width: floor((root.room + 8px) / root.columns / 1px) * 1px - 8px;
     property <length> card-height: 92px;
@@ -681,13 +682,32 @@ component PartyLibrary inherits Rectangle {
         color: root.on.why != "" ? Skin.bad : Skin.text;
     }
 
-    for navi[i] in PartyView.navis: FaceView {
-        x: mod(i, root.across) * (root.face + 6px);
-        y: 24px + floor(i / root.across) * (root.face + 6px);
-        width: root.face;
-        height: root.face;
-        navi: navi;
-        nav-index: i;
+    faces := VerticalLayout {
+        x: 0;
+        y: 24px;
+        width: parent.width - 12px;
+        height: self.preferred-height;
+        spacing: 8px;
+        alignment: start;
+        for group in PartyView.navi-groups: Rectangle {
+            property <length> top: group.head.text != "" ? 20px : 0px;
+            height: self.top + ceil(group.count / root.across) * (root.face + 6px) - 6px;
+            if group.head.text != "": GroupLine {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                head: group.head;
+            }
+
+            for i in group.count: FaceView {
+                x: mod(i, root.across) * (root.face + 6px);
+                y: parent.top + floor(i / root.across) * (root.face + 6px);
+                width: root.face;
+                height: root.face;
+                navi: PartyView.navis[group.first + i];
+                nav-index: group.first + i;
+            }
+        }
     }
 
     Label {

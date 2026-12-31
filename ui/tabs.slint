@@ -2,7 +2,6 @@
 
 import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
-import { Audit } from "audit.slint";
 import { Focusable } from "nav.slint";
 import { ProblemMark } from "text.slint";
 
@@ -13,6 +12,8 @@ export struct Tab {
     enabled: bool,
     flagged: bool,
     live: bool,
+    // How many of something it has, in the error color after its word (0: nothing is said).
+    count: int,
 }
 
 // One tab.
@@ -24,13 +25,15 @@ component TabItem inherits Rectangle {
     in property <bool> upper;
     in property <length> face;
     in property <length> pad;
-    property <bool> over: Skin.audit && label.preferred-width > label.width + 0.5px;
-    width: label.preferred-width + 2 * root.pad;
+    property <length> badge: root.tab.count > 0 ? count.preferred-width + 10px : 0px;
+    width: label.preferred-width + 2 * root.pad + (root.badge > 0px ? root.badge + 7px : 0px);
     accessible-role: AccessibleRole.tab;
     accessible-label: root.tab.text;
     accessible-enabled: root.tab.enabled;
     accessible-item-selected: root.chosen;
     label := Text {
+        x: root.pad;
+        width: self.preferred-width;
         text: root.upper ? Skin.upper(root.tab.text) : root.tab.text;
         color: !root.tab.enabled ? Skin.dim : (root.chosen ? Skin.text : Skin.muted);
         font-family: Skin.display;
@@ -41,6 +44,24 @@ component TabItem inherits Rectangle {
         vertical-alignment: center;
         animate color {
             duration: Skin.brisk;
+        }
+    }
+
+    Rectangle {
+        x: parent.width - root.pad - self.width;
+        y: (parent.height - self.height) / 2;
+        width: root.badge;
+        height: 16px;
+        visible: root.tab.count > 0;
+        background: Skin.bad;
+        count := Text {
+            text: root.tab.count;
+            color: Skin.action-ink;
+            font-family: Skin.display;
+            font-size: 11px;
+            font-weight: Skin.display-bold;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 
@@ -56,12 +77,6 @@ component TabItem inherits Rectangle {
         nav: root.nav;
         nav-index: root.nav-index;
         enabled: root.tab.enabled;
-    }
-
-    changed over => {
-        if over {
-            Audit.clipped(root.tab.text);
-        }
     }
 }
 
