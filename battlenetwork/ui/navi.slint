@@ -10,10 +10,11 @@ import { Control } from "@app/control.slint";
 import { Skin } from "@app/skin.slint";
 import { Focusable, Nav, NavKind } from "@tayne/nav.slint";
 import { PanelBack } from "@tayne/panels.slint";
-import { ScrollPage } from "@tayne/scroll.slint";
+import { GridView, RowTouch, ScrollPage } from "@tayne/scroll.slint";
 import { ArrowDown, Cut } from "@tayne/shapes.slint";
 import { Label } from "@tayne/text.slint";
 import { Name, Number, Sheet } from "cards.slint";
+import { FolderGroup, FolderLine, FolderView, JumpRail } from "folder.slint";
 import { AllNone, ElementIcon, Face, GroupLine, Held, NaviGroup, StatLine, VersionTag } from "parts.slint";
 
 // One of the game's navis: its name, its face, whether it is the build's, and whether the ruleset the player plays
@@ -89,6 +90,12 @@ export global NaviView {
     in property <[NaviCard]> navis;
     // The same by their versions, in order: every one is in a group.
     in property <[NaviGroup]> navi-groups;
+    // Those as headings and as the rail that jumps to them has them, each one's first navi, and that there are any (a word
+    // each on the rail: `jump-words`).
+    in property <[FolderGroup]> groups;
+    in property <[int]> starts;
+    in property <bool> headed;
+    in property <bool> jump-words;
     // The build's navi: its name, the face its round starts with, its stats then (HP: its label the tab's; a stat of the
     // rules' own with its own; what the build's installed parts added in cyan, as the overview says it), and its
     // element's icon.
@@ -210,7 +217,7 @@ component NaviCardView inherits Rectangle {
         hover: hit.has-hover;
     }
 
-    hit := Focusable {
+    hit := RowTouch {
         nav: root.nav;
         nav-index: root.nav-index;
     }
@@ -220,43 +227,61 @@ component NaviGrid inherits Rectangle {
     in property <Control> nav: Control.navi;
     in property <int> columns: 4;
     property <length> gap: 8px;
-    property <length> card-width: floor((self.width - 12px + root.gap) / root.columns / 1px) * 1px - root.gap;
+    property <length> rail: NaviView.headed ? 26px : 0px;
+    property <length> room: self.width - root.rail - 12px;
+    property <length> card-width: floor((root.room + root.gap) / root.columns / 1px) * 1px - root.gap;
     property <length> card-height: (Skin.handheld ? 24px : 30px) + floor(root.card-width * 0.63 / 1px) * 1px;
-    ScrollPage {
+    property <length> pitch: root.card-height + root.gap;
+    property <length> heading: NaviView.headed ? 30px : 0px;
+    property <int> count: NaviView.navis.length;
+    property <[FolderLine]> lines: FolderView.lines(root.columns, NaviView.starts, root.count);
+    grid := GridView {
         x: 0;
         y: 0;
-        width: parent.width;
+        width: root.room + 12px;
         height: parent.height;
         nav: root.nav;
-        content-height: groups.preferred-height;
-        groups := VerticalLayout {
+        count: root.count;
+        columns: root.columns;
+        starts: NaviView.starts;
+        heading: root.heading;
+        cell-width: root.card-width;
+        cell-height: root.card-height;
+        gap: root.gap;
+        content-height: root.lines.length * root.pitch + NaviView.starts.length * root.heading - root.gap;
+        mouse-pan: Skin.handheld;
+        for line in root.lines: Rectangle {
+            property <length> over: line.begins ? root.heading : 0px;
             x: 0;
-            y: 0;
-            width: root.columns * (root.card-width + root.gap) - root.gap;
-            height: self.preferred-height;
-            spacing: 14px;
-            alignment: start;
-            for group in NaviView.navi-groups: Rectangle {
-                property <length> top: group.head.text != "" ? 26px : 0px;
-                height: self.top + ceil(group.count / root.columns) * (root.card-height + root.gap) - root.gap;
-                if group.head.text != "": GroupLine {
-                    x: 0;
-                    y: 0;
-                    width: parent.width;
-                    head: group.head;
-                }
+            y: line.above * root.pitch + (line.group + 1) * root.heading - self.over;
+            width: root.room;
+            height: root.card-height + self.over;
+            if line.begins && NaviView.headed: GroupLine {
+                x: 0;
+                y: (26px - self.height) / 2;
+                width: parent.width;
+                head: NaviView.navi-groups[line.group].head;
+            }
 
-                for i in group.count: NaviCardView {
-                    x: mod(i, root.columns) * (root.card-width + root.gap);
-                    y: parent.top + floor(i / root.columns) * (root.card-height + root.gap);
-                    width: root.card-width;
-                    height: root.card-height;
-                    navi: NaviView.navis[group.first + i];
-                    nav: root.nav;
-                    nav-index: group.first + i;
-                }
+            for k in line.count: NaviCardView {
+                x: k * (root.card-width + root.gap);
+                y: parent.over;
+                width: root.card-width;
+                height: root.card-height;
+                navi: NaviView.navis[line.first + k];
+                nav: root.nav;
+                nav-index: line.first + k;
             }
         }
+    }
+
+    if NaviView.headed: JumpRail {
+        x: parent.width - 24px;
+        y: 0;
+        height: parent.height;
+        groups: NaviView.groups;
+        group: FolderView.group-at(root.columns, NaviView.starts, root.count, grid.scroll, root.pitch, root.heading);
+        words: NaviView.jump-words;
     }
 }
 
