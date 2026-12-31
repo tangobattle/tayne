@@ -438,6 +438,13 @@ component PartyPane inherits Rectangle {
             top: root.top;
             art: root.art;
             opacity: Moved.slot && Drag.from == self.partner.slot ? 0.4 : 1;
+            // (All of the card its programs aren't on is its head's: the slots' own touches are over this.)
+            RowTouch {
+                nav: Control.slots;
+                nav-index: parent.partner.slot;
+                removable: parent.partner.there;
+                drag: parent.partner.there ? Control.slots : Control.none;
+            }
         }
 
         for slot[i] in PartyView.slots: Rectangle {

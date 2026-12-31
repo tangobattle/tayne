@@ -128,17 +128,23 @@ export component SeekBar inherits Rectangle {
         viewbox-height: 28;
     }
 
-    // (A phone's reaches 10 over and under the bar: 44 tall.)
+    // (A phone's reaches 10 over and under the bar: 44 tall. With handles it goes 8 past the bar's ends, where half of a
+    // handle at one is.)
     hit := TouchArea {
+        property <length> past: root.grips && (root.starts || root.ends) ? 8px : 0px;
+        // (Where the pointer is along the bar.)
+        out property <length> along: self.mouse-x - self.past;
+        x: -self.past;
+        width: root.width + 2 * self.past;
         y: Skin.handheld ? -10px : 0px;
         height: root.height + (Skin.handheld ? 20px : 0px);
         // (The handle the pointer is on: within 8 of one, the nearer; two at one place, by the side it is on.)
-        property <length> to-start: root.starts ? abs(self.mouse-x - root.from) : 100000px;
-        property <length> to-end: root.ends ? abs(self.mouse-x - root.to) : 100000px;
-        property <SeekPart> grip: !root.grips || min(self.to-start, self.to-end) > 8px ? SeekPart.bar : (self.to-start < self.to-end || (self.to-start == self.to-end && self.mouse-x < root.from)) ? SeekPart.start : SeekPart.end;
+        property <length> to-start: root.starts ? abs(self.along - root.from) : 100000px;
+        property <length> to-end: root.ends ? abs(self.along - root.to) : 100000px;
+        property <SeekPart> grip: !root.grips || min(self.to-start, self.to-end) > 8px ? SeekPart.bar : (self.to-start < self.to-end || (self.to-start == self.to-end && self.along < root.from)) ? SeekPart.start : SeekPart.end;
         mouse-cursor: self.grip != SeekPart.bar ? MouseCursor.ew-resize : MouseCursor.default;
         function place() -> float {
-            return clamp(self.mouse-x / self.width, 0, 1);
+            return clamp(self.along / root.width, 0, 1);
         }
         pointer-event(e) => {
             if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
@@ -166,7 +172,7 @@ export component SeekBar inherits Rectangle {
     // The preview, above the bar at the pointer (kept over the bar's length): the battle at the time under it, and that
     // time under it. (A phone has no pointer over the bar.)
     Rectangle {
-        property <length> middle: max(self.width / 2, min(hit.mouse-x, root.width - self.width / 2));
+        property <length> middle: max(self.width / 2, min(hit.along, root.width - self.width / 2));
         x: self.middle - self.width / 2;
         y: -self.height - 12px;
         width: root.thumb-width + 2px;
