@@ -149,7 +149,7 @@ export component SlotName inherits Rectangle {
 // ---- The page ------------------------------------------------------------------------------------------------------
 
 // A card as it was printed is this much wider than it is high.
-global Printed {
+export global Printed {
     out property <float> shape: 330 / 202;
 }
 
@@ -195,7 +195,7 @@ component Does inherits Rectangle {
 
 // What a line of the build's cards shows: its picture going into the ground at a slant, its name, what it does and its MB, or
 // in a game with slots its slot.
-component InstalledLook inherits Rectangle {
+export component InstalledLook inherits Rectangle {
     in property <PatchCardRow> card;
     in property <bool> chosen;
     in property <bool> hover;
@@ -378,7 +378,7 @@ component InstalledRow inherits Rectangle {
 }
 
 // A card of the library: its picture, its name and MB (or its slot), and what it does.
-component PrintedLook inherits Rectangle {
+export component PrintedLook inherits Rectangle {
     in property <PatchCardRow> card;
     in property <bool> hover;
     property <length> art: PatchCardsView.pictured ? floor((self.width - 2px) / Printed.shape / 1px) * 1px : 0px;

@@ -1064,20 +1064,14 @@ export component Facts inherits Rectangle {
 
 // ---- The programs --------------------------------------------------------------------------------------------------
 
-// A program's card. A click, as the button goes down, takes a new copy of it in hand, or puts the piece in hand away; a
-// right click takes its last copy off the board; a click on one of its colors chooses it alone.
-component ProgramCardView inherits Rectangle {
-    in property <int> index;
+// A program's card, as it looks: its shape, its name and what it does.
+export component ProgramLook inherits Rectangle {
     in property <ProgramRow> program;
+    in property <bool> hover;
     property <bool> held-back: root.program.state == ProgramState.not-allowed;
     property <bool> two: root.program.compressed-columns > 0;
     property <string> state: root.program.state == ProgramState.held ? Words.in-hand : root.program.state == ProgramState.out ? Words.out-of-bounds : root.held-back ? Words.not-allowed : "";
     property <length> words-x: 102px;
-    changed index => {
-        if touch.has-hover {
-            Nav.hover(Control.programs, root.index, true);
-        }
-    }
     Cut {
         cut: 9px;
         background: Skin.shade;
@@ -1176,30 +1170,9 @@ component ProgramCardView inherits Rectangle {
         cut: 9px;
         background: Skin.text.with-alpha(0.12);
         line: transparent;
-        opacity: touch.has-hover && !NavicustView.holding ? 1 : 0;
+        opacity: root.hover ? 1 : 0;
         animate opacity {
             duration: Skin.quick;
-        }
-    }
-
-    touch := TouchArea {
-        changed has-hover => {
-            Nav.hover(Control.programs, root.index, self.has-hover);
-        }
-        pointer-event(e) => {
-            if e.kind == PointerEventKind.move && !self.pressed && NavicustView.holding {
-                Nav.choose(Control.drag, 7, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
-            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
-                Nav.point(Control.programs, root.index);
-                Nav.choose(Control.drag, 0, root.index);
-            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
-                Nav.choose(Control.drag, 3, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
-            } else if e.button == PointerEventButton.right && e.kind == PointerEventKind.down && NavicustView.holding {
-                Nav.choose(Control.drag, 8, 0);
-            } else if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
-                Nav.point(Control.programs, root.index);
-                Nav.choose(Control.remove, root.index, 0);
-            }
         }
     }
 
@@ -1223,14 +1196,60 @@ component ProgramCardView inherits Rectangle {
                     background: color.tone;
                 }
             }
+        }
+    }
+}
 
-            TouchArea {
-                enabled: !NavicustView.holding;
-                mouse-cursor: pointer;
-                clicked => {
-                    Nav.point(Control.programs, root.index);
-                    Nav.choose(Control.color, root.index, i);
-                }
+// A program's card. A click, as the button goes down, takes a new copy of it in hand, or puts the piece in hand away; a
+// right click takes its last copy off the board; a click on one of its colors chooses it alone.
+component ProgramCardView inherits Rectangle {
+    in property <int> index;
+    in property <ProgramRow> program;
+    changed index => {
+        if touch.has-hover {
+            Nav.hover(Control.programs, root.index, true);
+        }
+    }
+    ProgramLook {
+        program: root.program;
+        hover: touch.has-hover && !NavicustView.holding;
+    }
+
+    touch := TouchArea {
+        changed has-hover => {
+            Nav.hover(Control.programs, root.index, self.has-hover);
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.move && !self.pressed && NavicustView.holding {
+                Nav.choose(Control.drag, 7, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
+            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                Nav.point(Control.programs, root.index);
+                Nav.choose(Control.drag, 0, root.index);
+            } else if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                Nav.choose(Control.drag, 3, Pointer.at(self.absolute-position, self.mouse-x, self.mouse-y));
+            } else if e.button == PointerEventButton.right && e.kind == PointerEventKind.down && NavicustView.holding {
+                Nav.choose(Control.drag, 8, 0);
+            } else if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                Nav.point(Control.programs, root.index);
+                Nav.choose(Control.remove, root.index, 0);
+            }
+        }
+    }
+
+    // (Each of its colors is pressed by itself.)
+    if root.program.colors.length > 1: Rectangle {
+        x: 98px;
+        y: parent.height - 33px;
+        width: root.program.colors.length * 22px;
+        height: 30px;
+        for color[i] in root.program.colors: TouchArea {
+            x: i * 22px;
+            width: 22px;
+            enabled: !NavicustView.holding;
+            mouse-cursor: pointer;
+            clicked => {
+                Nav.point(Control.programs, root.index);
+                Nav.choose(Control.color, root.index, i);
             }
         }
     }

@@ -575,7 +575,7 @@ component FaceView inherits Rectangle {
 }
 
 // A program's card: its color down its left edge, its name, what it does, its slots, and why it can't go in.
-component ProgramCard inherits Rectangle {
+export component ProgramCard inherits Rectangle {
     in property <PartyRow> row-data;
     in property <[string]> effects;
     in property <bool> away;

@@ -130,10 +130,9 @@ component Tick inherits Path {
 }
 
 // A navi's card, as a chip's: its name, and under it its art, or the game's face of it.
-component NaviCardView inherits Rectangle {
+export component NaviLook inherits Rectangle {
     in property <NaviCard> navi;
-    in property <Control> nav: Control.navi;
-    in property <int> nav-index;
+    in property <bool> hover;
     property <length> top: Skin.handheld ? 24px : 30px;
     property <bool> away: root.navi.banned && !root.navi.chosen;
     Cut {
@@ -195,10 +194,20 @@ component NaviCardView inherits Rectangle {
         cut: 9px;
         background: Skin.text.with-alpha(0.12);
         line: transparent;
-        opacity: hit.has-hover ? 1 : 0;
+        opacity: root.hover ? 1 : 0;
         animate opacity {
             duration: Skin.quick;
         }
+    }
+}
+
+component NaviCardView inherits Rectangle {
+    in property <NaviCard> navi;
+    in property <Control> nav: Control.navi;
+    in property <int> nav-index;
+    NaviLook {
+        navi: root.navi;
+        hover: hit.has-hover;
     }
 
     hit := Focusable {

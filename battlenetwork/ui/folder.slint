@@ -420,11 +420,12 @@ export component GroupHead inherits Rectangle {
 }
 
 // The rail beside a library that jumps to its groups: a letter, a number or an icon for each down it, or a word each
-// (`words`), the one in view lit. A press goes to its group (`Nav.choose(Control.lib-jump, group, 0)`).
+// (`words`), the one in view lit. A press goes to its group (`Nav.choose(nav, group, 0)`).
 export component JumpRail inherits Rectangle {
     in property <[FolderGroup]> groups;
     in property <int> group;
     in property <bool> words;
+    in property <Control> nav: Control.lib-jump;
     property <length> step: min(root.words ? 128px : 24px, root.height / max(1, root.groups.length));
     width: 24px;
     for group[i] in root.groups: Rectangle {
@@ -472,7 +473,7 @@ export component JumpRail inherits Rectangle {
         jump := TouchArea {
             mouse-cursor: pointer;
             clicked => {
-                Nav.choose(Control.lib-jump, i, 0);
+                Nav.choose(root.nav, i, 0);
             }
         }
     }
