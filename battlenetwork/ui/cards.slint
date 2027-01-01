@@ -140,7 +140,10 @@ export component Meter inherits Rectangle {
     in property <int> limit;
     in property <string> unit;
     in property <bool> over;
+    // Past its limit is a warning, not an error.
+    in property <bool> warns;
     in property <bool> whole;
+    property <color> past: root.warns ? Skin.warn : Skin.bad;
     height: 38px;
     Label {
         x: 0;
@@ -158,7 +161,7 @@ export component Meter inherits Rectangle {
         width: self.preferred-width;
         height: 18px;
         text: root.value;
-        color: root.over ? Skin.bad : Skin.text;
+        color: root.over ? root.past : Skin.text;
         font-size: 16px;
     }
 
@@ -180,7 +183,7 @@ export component Meter inherits Rectangle {
         Rectangle {
             x: 0;
             width: parent.width * (root.limit <= 0 ? 0 : clamp(root.value / root.limit, 0, 1));
-            background: root.over ? Skin.bad : root.whole ? Skin.good : Skin.cursor;
+            background: root.over ? root.past : root.whole ? Skin.good : Skin.cursor;
             animate width, background {
                 duration: Skin.settle;
                 easing: ease-out;

@@ -99,6 +99,16 @@ export component VersionMark inherits Rectangle {
     }
 }
 
+// A warning's sign, before the words of what is allowed though it breaks the rules: a triangle with a mark in it.
+export component WarnSign inherits Path {
+    in property <color> tone: Skin.warn;
+    viewbox-width: 14;
+    viewbox-height: 14;
+    stroke: root.tone;
+    stroke-width: 1.5px;
+    commands: "M 7 1.5 L 13.2 12.5 L 0.8 12.5 Z M 7 5.5 L 7 8.8 M 7 10.2 L 7 11.2";
+}
+
 // What colors a chip's name: its class, which has no column of its own (a Program Advance's colors it as a Standard
 // chip's: its class is the strip's word for it, in the auto battle data's).
 export enum ChipKind {

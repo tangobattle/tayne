@@ -21,7 +21,7 @@ import { GridView, ListView, RowTouch } from "@tayne/scroll.slint";
 import { Cut } from "@tayne/shapes.slint";
 import { Label, ProblemNote } from "@tayne/text.slint";
 import { Direction, HeldMark, Meter, Name, Number } from "cards.slint";
-import { ChipKind, ChipTone, CodeText, CountBox, ElementIcon, Held, VersionTag } from "parts.slint";
+import { ChipKind, ChipTone, CodeText, CountBox, ElementIcon, Held, VersionMark, VersionTag, WarnSign } from "parts.slint";
 
 // One of the folder's counts.
 export enum FolderCountKind {
@@ -86,6 +86,10 @@ export struct FolderCard {
     regular: bool,
     tag: string,
     flagged: bool,
+    // They have something against it, but allow it; and the other version of the game it is from, said on it (none: it is
+    // this one's).
+    warned: bool,
+    other-version: string,
     // Which slot it is, for a line that is one slot's (it holds none more: `held` is 0). Or a place of a deck's, for an app
     // that lays one out itself (`FolderLibrary` beside it): what it is called, whether nothing is in it, and what its chip
     // takes of the deck.
@@ -131,6 +135,8 @@ export struct FolderDetail {
     codes: [FolderCode],
     // Why what was asked of it wasn't done, else what is against it.
     problem: string,
+    // That is only a warning: it is allowed.
+    warned: bool,
     // What else there is to say of it, each a word and its number.
     facts: [string],
 }
@@ -151,6 +157,13 @@ export global FolderView {
     in property <Control> group-nav: Control.none;
     in property <string> grouping;
     in property <bool> grouped;
+    // For an app that allows the chips of the game's other versions: what turns them on and off in the library, its words
+    // (none: there is no choice), and whether they are there.
+    in property <Control> others-nav: Control.none;
+    in property <string> others;
+    in property <bool> others-on;
+    // A folder past its limits is allowed, and only warned of.
+    in property <bool> lenient;
     // What is said in place of the folder's own words; nothing, for a folder.
     in property <FolderNames> names;
     in property <string> problems;
@@ -198,6 +211,12 @@ component Code inherits Text {
     font-size: root.size * CodeText.size(root.code);
     font-weight: 700;
     vertical-alignment: center;
+}
+
+// The name of the other version a chip is from; where there is no room for it, a square of its color.
+component OtherVersion inherits VersionMark {
+    in property <string> name;
+    tag: { text: root.name, tone: Skin.warn };
 }
 
 // A chip's picture, over the whole of its box.
@@ -334,6 +353,21 @@ export component ChipCard inherits Rectangle {
             height: 8px;
             visible: root.card.version.text != "";
             background: root.card.version.tone;
+        }
+
+        // (Another version's: its name.)
+        if root.card.other-version != "" && !root.plain: Rectangle {
+            x: 5px;
+            y: 28px + root.art-height - 21px;
+            width: from.width;
+            height: 16px;
+            background: Colors.card;
+            from := OtherVersion {
+                x: 0;
+                y: (parent.height - self.height) / 2;
+                name: root.card.other-version;
+                short: self.natural-width > root.width - 58px;
+            }
         }
     }
 
@@ -480,7 +514,10 @@ export component JumpRail inherits Rectangle {
 }
 
 export component FolderLibrary inherits Rectangle {
-    property <length> top: 48px;
+    // (What turns the other versions' chips on is beside the search where that leaves it room, else on a line under it.)
+    property <bool> choice: FolderView.others != "";
+    property <bool> beside: root.choice && self.width - 52px - sort.width - others.width - 20px >= 200px;
+    property <length> top: root.choice && !root.beside ? 80px : 48px;
     property <length> rail: FolderView.jumps ? 26px : 0px;
     property <length> room: self.width - root.rail - 12px;
     property <length> least: Skin.handheld ? 92px : 104px;
@@ -499,11 +536,21 @@ export component FolderLibrary inherits Rectangle {
     Field {
         x: 0;
         y: 0;
-        width: sort.x - 8px;
+        width: (root.beside ? others.x - 4px : sort.x) - 8px;
         height: 36px;
         nav: Control.lib-search;
         text: FolderView.search;
         placeholder: Words.search-chips;
+    }
+
+    others := WordButton {
+        x: root.beside ? sort.x - self.width - 8px : -self.pad;
+        y: root.beside ? 10px : 50px;
+        visible: root.choice;
+        nav: root.choice ? FolderView.others-nav : Control.none;
+        text: Skin.upper(FolderView.others);
+        checks: true;
+        checked: FolderView.others-on;
     }
 
     sort := Select {
@@ -681,13 +728,33 @@ export component EntryLook inherits Rectangle {
         image-rendering: pixelated;
     }
 
-    Name {
+    // (Its name has all the room but what is said after it, which goes where they don't both fit: the name's color says it
+    // is warned of.)
+    property <length> name-room: max(0px, (note.visible ? note.x : root.end - root.acts) - name.x - 8px);
+    property <length> sign-room: root.card.warned && name.natural + 22px <= root.name-room ? 20px : 0px;
+    property <length> version-room: root.card.other-version != "" && name.natural + root.sign-room + version.width + 8px <= root.name-room ? version.width + 6px : 0px;
+    name := Name {
         x: root.lead + (root.iconed ? 32px : 8px);
-        width: max(0px, (note.visible ? note.x : root.end - root.acts) - self.x - 8px);
+        width: root.sign-room + root.version-room == 0px ? root.name-room : min(self.natural + 2px, max(0px, root.name-room - root.sign-room - root.version-room));
         height: parent.height;
         size: 13px;
         text: root.card.name;
-        color: root.card.flagged ? Skin.bad : ChipTone.of(root.card.kind, Skin.text);
+        color: root.card.flagged ? Skin.bad : root.card.warned ? Skin.warn : ChipTone.of(root.card.kind, Skin.text);
+    }
+
+    if root.sign-room > 0px: WarnSign {
+        x: name.x + name.width + 6px;
+        y: (parent.height - self.height) / 2;
+        width: 14px;
+        height: 14px;
+    }
+
+    version := OtherVersion {
+        x: name.x + name.width + root.sign-room + 6px;
+        y: (parent.height - self.height) / 2;
+        visible: root.version-room > 0px;
+        name: root.card.other-version;
+        short: name.natural + root.sign-room + self.natural-width + 8px > root.name-room;
     }
 
     // Where its element is, or, with none, its code, or what is last.
@@ -743,6 +810,7 @@ export component CountMeter inherits Meter {
     limit: root.count.limit;
     unit: root.memory ? " MB" : "";
     over: root.count.over;
+    warns: FolderView.lenient && root.count.kind != FolderCountKind.chips;
     whole: root.count.kind == FolderCountKind.chips && !root.count.over;
 }
 
@@ -1072,7 +1140,47 @@ export component FolderStrip inherits Rectangle {
             source: root.detail.card.element;
         }
 
-        Text {
+        OtherVersion {
+            x: name.x + name.width + 38px;
+            y: 14px;
+            name: root.detail.card.other-version;
+        }
+
+        // (A warning doesn't take the description's place: it goes under it.)
+        if root.detail.warned: Text {
+            x: root.words;
+            y: 36px;
+            width: parent.width - self.x - 16px;
+            height: 18px;
+            text: root.detail.description;
+            color: Skin.muted;
+            font-family: Skin.body;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.detail.warned: WarnSign {
+            x: root.words;
+            y: 57px;
+            width: 14px;
+            height: 14px;
+        }
+
+        if root.detail.warned: Text {
+            x: root.words + 20px;
+            y: 55px;
+            width: parent.width - self.x - 16px;
+            height: 18px;
+            text: root.detail.problem;
+            color: Skin.warn;
+            font-family: Skin.body;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if !root.detail.warned: Text {
             x: root.words;
             y: 37px;
             width: parent.width - self.x - 16px;
