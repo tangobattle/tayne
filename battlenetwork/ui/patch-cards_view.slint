@@ -41,7 +41,7 @@ component CardView inherits Rectangle {
         width: max(0px, parent.width - self.x - megabytes.width - 18px);
         height: 20px;
         text: !root.card.there ? Words.empty : (root.card.number != "" ? Words.numbered(root.card.number) + "  " : "") + root.card.name;
-        color: root.card.bad ? Skin.bad : !root.card.there || root.card.off ? Skin.dim : Skin.text;
+        color: root.card.bad ? Skin.bad : root.card.warned ? Skin.warn : !root.card.there || root.card.off ? Skin.dim : Skin.text;
         size: 14px;
     }
 
@@ -51,7 +51,7 @@ component CardView inherits Rectangle {
         width: self.preferred-width;
         height: 18px;
         text: root.card.megabytes;
-        color: root.card.bad ? Skin.bad : root.card.off ? Skin.dim : Colors.code;
+        color: root.card.bad ? Skin.bad : root.card.warned ? Skin.warn : root.card.off ? Skin.dim : Colors.code;
     }
 
     VerticalLayout {

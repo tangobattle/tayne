@@ -161,6 +161,8 @@ export struct ChipCell {
     // The folder's rules have something against the entry: its name is in the error red (an empty entry's box, which
     // has no name), as every item of a build is marked that has a problem.
     flagged: bool,
+    // They only warn of it: its name is in the warning's color. (`flagged` goes before it.)
+    warned: bool,
     // The version its chip is one's own (a Giga chip's), marked after its name; none (no text) outside the editor.
     version: VersionTag,
 }
@@ -220,7 +222,7 @@ export component ChipRow inherits Rectangle {
         width: 16px;
         height: 16px;
         border-width: root.chip.there ? 0px : 1px;
-        border-color: root.chip.flagged ? Skin.bad : Skin.line;
+        border-color: root.chip.flagged ? Skin.bad : root.chip.warned ? Skin.warn : Skin.line;
         Image {
             source: root.chip.icon;
             image-rendering: pixelated;
@@ -235,7 +237,7 @@ export component ChipRow inherits Rectangle {
         x: root.icon-x + 16px + root.gap;
         width: max(0px, root.name-room - (version.width > 0 ? version.width + 6px : 0px));
         text: root.chip.name;
-        color: root.chip.flagged ? Skin.bad : root.dim ? Skin.dim : ChipTone.of(root.chip.kind, Skin.text);
+        color: root.chip.flagged ? Skin.bad : root.chip.warned ? Skin.warn : root.dim ? Skin.dim : ChipTone.of(root.chip.kind, Skin.text);
         font-family: root.face;
         font-size: root.big ? 14px : 12px;
         font-weight: 600;
@@ -306,6 +308,8 @@ export component CountBox inherits Rectangle {
     // The room for the value, which is as much as it takes where that is more.
     in property <length> value-width;
     in property <bool> over;
+    // Past its limit is a warning, not an error.
+    in property <bool> warns;
     width: name.preferred-width + 4px + count.width;
     height: 16px;
     name := Text {
@@ -323,7 +327,7 @@ export component CountBox inherits Rectangle {
         width: max(root.value-width, self.preferred-width);
         value: root.value;
         suffix: root.suffix;
-        color: root.over ? Skin.bad : Skin.text;
+        color: root.over ? (root.warns ? Skin.warn : Skin.bad) : Skin.text;
     }
 }
 

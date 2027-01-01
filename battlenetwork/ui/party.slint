@@ -115,6 +115,14 @@ export global PartyView {
     in property <bool> jump-words;
     // What the game's rules have against the party: a phone's line in PARTY's head.
     in property <string> problems;
+    // A partner past what its gauge holds is allowed, and only warned of: `problems`, `fault`, a program's `why` and what
+    // is `bad` are in the warning's color, and a program with a `why` goes in all the same. `refusal`: `fault` is why
+    // something wasn't done, which is in the error red still.
+    in property <bool> lenient;
+    in property <bool> refusal;
+    out property <color> wrong: self.lenient ? Skin.warn : Skin.bad;
+    // (A navi that can't go in is refused.)
+    out property <color> drag-wrong: self.lenient && Drag.list != Control.lib-navis ? Skin.warn : Skin.bad;
     // Why what is dragged can't go into the slot it is over (empty: it can, or it is over none): said in the dragged
     // row, which is over the gap that opens all the same.
     in property <string> drag-why;
@@ -245,7 +253,7 @@ component ProgramLine inherits Rectangle {
         width: max(0px, end.x - self.x - 6px);
         text: root.row-data.name;
         size: 13px;
-        color: root.wrong ? Skin.bad : Skin.text;
+        color: root.wrong ? PartyView.wrong : Skin.text;
     }
 
     end := Name {
@@ -253,7 +261,7 @@ component ProgramLine inherits Rectangle {
         width: min(self.natural + 2px, parent.width * 0.5);
         text: root.why != "" ? root.why : root.row-data.note != "" ? root.row-data.note : Words.blocks-word(root.row-data.blocks);
         size: 12px;
-        color: root.wrong ? Skin.bad : Skin.muted;
+        color: root.wrong ? PartyView.wrong : Skin.muted;
         font-weight: 500;
     }
 }
@@ -302,7 +310,7 @@ component PartnerLook inherits Rectangle {
             height: 26px;
             text: root.slot.name;
             size: Skin.handheld ? 17px : 20px;
-            color: root.slot.bad ? Skin.bad : Skin.text;
+            color: root.slot.bad ? PartyView.wrong : Skin.text;
             font-weight: Skin.display-bold;
         }
 
@@ -364,7 +372,7 @@ component PartnerLook inherits Rectangle {
             width: self.preferred-width;
             height: 16px;
             text: root.slot.used + "/" + root.slot.gauge;
-            color: root.slot.used > root.slot.gauge ? Skin.bad : Skin.muted;
+            color: root.slot.used > root.slot.gauge ? PartyView.wrong : Skin.muted;
             font-size: 12px;
         }
     }
@@ -410,6 +418,7 @@ component PartyPane inherits Rectangle {
         x: title.x + title.width + 10px;
         y: title.y + 2px;
         width: max(0px, clear.x - self.x - 4px);
+        tone: PartyView.refusal ? Skin.bad : PartyView.wrong;
         text: PartyView.fault != "" ? PartyView.fault : PartyView.problems;
     }
 
@@ -496,7 +505,7 @@ component PartyPane inherits Rectangle {
             height: root.card-height(self.card);
             background: Skin.tint;
             border-width: 2px;
-            border-color: PartyView.drag-why != "" ? Skin.bad : Skin.cursor;
+            border-color: PartyView.drag-why != "" ? PartyView.drag-wrong : Skin.cursor;
         }
 
         if Moved.before >= 0: Rectangle {
@@ -505,7 +514,7 @@ component PartyPane inherits Rectangle {
             y: self.over ? root.line-y(Moved.before) - 3px : root.line-y(max(0, Moved.before - 1)) + root.pitch - 3px;
             width: root.room - self.x - 10px;
             height: 2px;
-            background: PartyView.drag-why != "" ? Skin.bad : Skin.cursor;
+            background: PartyView.drag-why != "" ? PartyView.drag-wrong : Skin.cursor;
         }
     }
 
@@ -524,7 +533,7 @@ component PartyPane inherits Rectangle {
             width: parent.width - 24px;
             text: PartyView.drag-why != "" ? PartyView.drag-why : Moved.navi ? PartyView.navis[Drag.from].name : lifted.from.name;
             size: 14px;
-            color: PartyView.drag-why != "" ? Skin.bad : Skin.text;
+            color: PartyView.drag-why != "" ? PartyView.drag-wrong : Skin.text;
         }
         if !lifted.navi: ProgramLine {
             row-data: Moved.program ? PartyView.rows[Drag.from] : lifted.from.row;
@@ -532,7 +541,7 @@ component PartyPane inherits Rectangle {
         }
         Rectangle {
             border-width: 1px;
-            border-color: Drag.removing || PartyView.drag-why != "" ? Skin.bad : Skin.cursor;
+            border-color: Drag.removing ? Skin.bad : PartyView.drag-why != "" ? PartyView.drag-wrong : Skin.cursor;
         }
     }
 }
@@ -632,7 +641,7 @@ export component ProgramCard inherits Rectangle {
         height: 16px;
         text: root.row-data.why;
         size: 12px;
-        color: Skin.bad;
+        color: PartyView.wrong;
     }
 
     Cut {
@@ -779,7 +788,7 @@ component PartyLibrary inherits Rectangle {
                     width: parent.width;
                     row-data: parent.program;
                     effects: parent.program.effects;
-                    away: parent.program.why != "" || PartyView.whose == "";
+                    away: (parent.program.why != "" && !PartyView.lenient) || PartyView.whose == "";
                     hover: touch.has-hover;
                 }
 

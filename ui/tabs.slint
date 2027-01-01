@@ -11,6 +11,8 @@ export struct Tab {
     text: string,
     enabled: bool,
     flagged: bool,
+    // What is wrong in it is only warned of: the mark is in the warning's color. (`flagged` goes before it.)
+    warned: bool,
     live: bool,
     // How many of something it has, in the error color after its word (0: nothing is said).
     count: int,
@@ -69,8 +71,8 @@ component TabItem inherits Rectangle {
     ProblemMark {
         x: parent.width - root.pad + (Skin.handheld ? 1px : 3px);
         y: parent.height / 2 - 11px;
-        visible: (root.tab.flagged || root.tab.live) && root.tab.enabled;
-        background: root.tab.flagged ? Skin.bad : Skin.action;
+        visible: (root.tab.flagged || root.tab.warned || root.tab.live) && root.tab.enabled;
+        background: root.tab.flagged ? Skin.bad : root.tab.warned ? Skin.warn : Skin.action;
     }
 
     hit := Focusable {

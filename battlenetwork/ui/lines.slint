@@ -59,7 +59,7 @@ export component BuildLineRow inherits Rectangle {
         width: parent.width;
         height: 14px;
         text: Skin.upper(root.line.chip.name);
-        color: root.line.chip.flagged ? Skin.bad : Skin.muted;
+        color: root.line.chip.flagged ? Skin.bad : root.line.chip.warned ? Skin.warn : Skin.muted;
     }
     if !root.line.title && !root.line.dim: EntryLook {
         y: 0;
@@ -76,6 +76,7 @@ export component BuildLineRow inherits Rectangle {
             held: root.line.count,
             place: root.line.place,
             flagged: root.line.chip.flagged,
+            warned: root.line.chip.warned,
             regular: root.mark == ChipMark.regular,
             tag: root.mark == ChipMark.tag ? "TAG" : root.mark == ChipMark.tag1 ? "TAG1" : root.mark == ChipMark.tag2 ? "TAG2" : "",
         };
@@ -84,7 +85,7 @@ export component BuildLineRow inherits Rectangle {
         y: 0;
         height: parent.height - 2px;
         border-width: 1px;
-        border-color: root.line.chip.flagged ? Skin.bad : Skin.line.with-alpha(0.6);
+        border-color: root.line.chip.flagged ? Skin.bad : root.line.chip.warned ? Skin.warn : Skin.line.with-alpha(0.6);
         Name {
             x: 10px;
             width: max(0px, parent.width - self.x - 44px);

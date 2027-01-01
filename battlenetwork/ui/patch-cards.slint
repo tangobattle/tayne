@@ -42,6 +42,8 @@ export struct PatchCardRow {
     note: string,
     refused: bool,
     bad: bool,
+    // As `bad`, where it is only warned of: in the warning's color.
+    warned: bool,
     // It is in, and does nothing (`switches`).
     off: bool,
     // Its number (`PatchCardsView.picture`), and what it does: its effects and its bugs, a line each.
@@ -87,6 +89,8 @@ export global PatchCardsView {
     // What the game's rules have against the cards (one of them, or all: "90 MB, the most is 80"), the first and "+n
     // more": said in a phone's header, after the counts. A card a problem is about has its name red.
     in property <string> problems;
+    // Cards that break the rules are allowed, and only warned of.
+    in property <bool> lenient;
     // What the cards add up to, as the NaviCust's page says it (`Facts`).
     in property <[EffectLine]> effects;
     in property <[EffectLine]> bugs;
@@ -249,7 +253,7 @@ export component InstalledLook inherits Rectangle {
         width: min(self.natural + 1px, max(0px, root.width - self.x - 70px - (version.width > 0px ? version.width + 6px : 0px)));
         height: root.there ? 20px : parent.height;
         text: !root.there ? Words.empty : (PatchCardsView.numbered ? Words.numbered(root.card.number) + "  " : "") + root.card.name;
-        color: root.there && root.card.bad ? Skin.bad : !root.there || root.card.off ? Skin.dim : Skin.text;
+        color: root.there && root.card.bad ? Skin.bad : root.there && root.card.warned ? Skin.warn : !root.there || root.card.off ? Skin.dim : Skin.text;
         size: 14px;
     }
 
@@ -382,7 +386,7 @@ export component PrintedLook inherits Rectangle {
     in property <PatchCardRow> card;
     in property <bool> hover;
     property <length> art: PatchCardsView.pictured ? floor((self.width - 2px) / Printed.shape / 1px) * 1px : 0px;
-    property <bool> in: root.card.note != "" && !root.card.refused && !root.card.bad;
+    property <bool> in: root.card.note != "" && !root.card.refused && !root.card.bad && !root.card.warned;
     Cut {
         cut: 9px;
         background: Skin.shade;
@@ -440,7 +444,7 @@ export component PrintedLook inherits Rectangle {
         y: 1px;
         width: min(note.natural + 13px, parent.width - 2px);
         height: 20px;
-        background: root.in ? Skin.action : Skin.bad;
+        background: root.in ? Skin.action : root.card.warned ? Skin.warn : Skin.bad;
         note := Name {
             x: 6px;
             width: parent.width - 12px;
@@ -591,6 +595,7 @@ component InstalledPane inherits Rectangle {
         x: title.x + title.width + 10px;
         y: 10px;
         width: max(0px, clear.x - self.x - 4px);
+        tone: PatchCardsView.lenient && PatchCardsView.detail.problem == "" ? Skin.warn : Skin.bad;
         text: PatchCardsView.detail.problem != "" ? PatchCardsView.detail.problem : PatchCardsView.detail.fault != "" ? PatchCardsView.detail.fault : PatchCardsView.problems;
     }
 
@@ -611,6 +616,7 @@ component InstalledPane inherits Rectangle {
         value: self.budget ? PatchCardsView.counts.megabytes : PatchCardsView.counts.filled;
         limit: PatchCardsView.counts.slotted ? PatchCardsView.counts.slots : self.budget ? PatchCardsView.counts.limit : -1;
         unit: self.budget ? " MB" : "";
+        warns: PatchCardsView.lenient;
         over: self.budget && PatchCardsView.counts.limit >= 0 && PatchCardsView.counts.megabytes > PatchCardsView.counts.limit;
     }
 

@@ -239,6 +239,7 @@ export component FolderCountBox inherits CountBox {
     // (A limit of one digit takes less: the header's counts fit on its one line.)
     value-width: root.memory || root.count.kind == FolderCountKind.run ? 52px : root.count.limit >= 0 && root.count.limit < 10 ? 24px : 32px;
     over: root.count.over;
+    warns: FolderView.lenient;
 }
 
 // How high a chip's card is.
@@ -810,7 +811,7 @@ export component CountMeter inherits Meter {
     limit: root.count.limit;
     unit: root.memory ? " MB" : "";
     over: root.count.over;
-    warns: FolderView.lenient && root.count.kind != FolderCountKind.chips;
+    warns: FolderView.lenient;
     whole: root.count.kind == FolderCountKind.chips && !root.count.over;
 }
 
