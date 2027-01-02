@@ -148,15 +148,27 @@ export enum ChipMark {
     tag2,
 }
 
-// A chip's icon without the black line round its 16x16 tile, which the games' own windows don't show. (An icon of
-// another size has none.)
-export component ChipIcon inherits Image {
-    property <bool> lined: self.source.width == 16;
-    source-clip-x: root.lined ? 1 : 0;
-    source-clip-y: root.lined ? 1 : 0;
-    source-clip-width: root.lined ? 14 : self.source.width;
-    source-clip-height: root.lined ? 14 : self.source.height;
-    image-rendering: pixelated;
+// A chip's icon without the black line round its 16x16 tile, which the games' own windows don't show, in the middle of
+// its room: each of its 14 pixels is as many whole pixels of the screen as the room takes, or all of them would be uneven
+// (21px is three each at 2x, and one each at 1x). It may be over its room by 2px, rather than a whole size smaller.
+// (An icon of another size is no such tile, and fills the room.)
+export component ChipIcon inherits Rectangle {
+    in property <image> source;
+    property <bool> lined: root.source.width == 16;
+    // How large it is drawn.
+    out property <length> shown: root.lined ? max(1, floor((min(root.width, root.height) + 2px) / 14phx)) * 14phx : min(root.width, root.height);
+    Image {
+        x: round((parent.width - self.width) / 2 / 1phx) * 1phx;
+        y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
+        width: root.shown;
+        height: root.shown;
+        source: root.source;
+        source-clip-x: root.lined ? 1 : 0;
+        source-clip-y: root.lined ? 1 : 0;
+        source-clip-width: root.lined ? 14 : self.source.width;
+        source-clip-height: root.lined ? 14 : self.source.height;
+        image-rendering: pixelated;
+    }
 }
 
 // A folder's entry, as a row shows it.
