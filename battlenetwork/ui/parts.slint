@@ -148,6 +148,17 @@ export enum ChipMark {
     tag2,
 }
 
+// A chip's icon without the black line round its 16x16 tile, which the games' own windows don't show. (An icon of
+// another size has none.)
+export component ChipIcon inherits Image {
+    property <bool> lined: self.source.width == 16;
+    source-clip-x: root.lined ? 1 : 0;
+    source-clip-y: root.lined ? 1 : 0;
+    source-clip-width: root.lined ? 14 : self.source.width;
+    source-clip-height: root.lined ? 14 : self.source.height;
+    image-rendering: pixelated;
+}
+
 // A folder's entry, as a row shows it.
 export struct ChipCell {
     // (An entry with no chip: a folder being made.)
@@ -223,9 +234,12 @@ export component ChipRow inherits Rectangle {
         height: 16px;
         border-width: root.chip.there ? 0px : 1px;
         border-color: root.chip.flagged ? Skin.bad : root.chip.warned ? Skin.warn : Skin.line;
-        Image {
+        ChipIcon {
+            x: 1px;
+            y: 1px;
+            width: 14px;
+            height: 14px;
             source: root.chip.icon;
-            image-rendering: pixelated;
         }
     }
 
